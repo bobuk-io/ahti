@@ -1,9 +1,9 @@
 {
   "format": 1,
-  "seq": 42,
-  "time": "2026-12-27T14:32:12Z",
+  "seq": 43,
+  "time": "2026-12-27T14:32:22Z",
   "session": "session-8e3d60f6e0de9335c8d8f6d5af34e49f",
   "agent": "agent-57f693910e449737b560242cd0d41f6d",
-  "type": "prompt",
+  "type": "message",
   "changed": false
 }
