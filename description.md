@@ -1,0 +1,1 @@
+Homebrew cask template and a full README

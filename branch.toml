@@ -1,0 +1,7 @@
+format = 1
+name = "homebrew-cask-template-and-a-full-readme"
+author = "Grigory Bakunov"
+created = "2026-12-28T08:27:07Z"
+base = "6027ff482e71ce87409191aac830c535b5fbca4a"
+status = "open"
+head = "6027ff482e71ce87409191aac830c535b5fbca4a"

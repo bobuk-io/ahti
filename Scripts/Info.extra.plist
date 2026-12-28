@@ -1,4 +1,0 @@
-    <key>CFBundleLocalizations</key><array><string>ru</string></array>
-    <key>NSDesktopFolderUsageDescription</key><string>Чтобы найти на Рабочем столе большие и давно забытые файлы.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Чтобы найти в Документах большие и давно забытые файлы.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Чтобы найти в Загрузках большие и давно забытые файлы.</string>
