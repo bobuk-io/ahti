@@ -1,0 +1,7 @@
+format = 1
+name = "keep-main-local-as-in-the-other"
+author = "Grigory Bakunov"
+created = "2026-12-28T08:24:13Z"
+base = "3e40d4ff2e6d52fda13ac08fe31c02a33502bc2c"
+status = "open"
+head = "3e40d4ff2e6d52fda13ac08fe31c02a33502bc2c"
