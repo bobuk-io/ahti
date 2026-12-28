@@ -1,9 +1,9 @@
 {
   "format": 1,
-  "seq": 3,
-  "time": "2026-12-28T08:19:05Z",
+  "seq": 4,
+  "time": "2026-12-28T08:19:11Z",
   "session": "session-8e3d60f6e0de9335c8d8f6d5af34e49f",
   "agent": "agent-57f693910e449737b560242cd0d41f6d",
   "type": "tool",
-  "changed": true
+  "changed": false
 }
