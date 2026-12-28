@@ -1,3 +1,4 @@
+import BobukCore
 @testable import AhtiCore
 import BobukTestSupport
 import Foundation
@@ -259,9 +260,9 @@ final class Home {
     }
 
     @Test func russianWords() {
-        #expect(Words.size(64_200_000_000) == "64.2 GB" && Words.size(118_000_000_000) == "118 GB" && Words.size(850_000_000) == "850 MB")
-        #expect(Words.size(12_000) == "12 KB" && Words.size(1_500_000) == "1.5 MB" && Words.size(1_000_000_000) == "1 GB")
-        #expect(Words.span(1) == "1 day" && Words.span(12) == "12 days" && Words.span(800) == "2 years 2 months" && Words.span(213) == "7 months")
+        #expect(Amount.size(64_200_000_000) == "64.2 GB" && Amount.size(118_000_000_000) == "118 GB" && Amount.size(850_000_000) == "850 MB")
+        #expect(Amount.size(12_000) == "12 KB" && Amount.size(1_500_000) == "1.5 MB" && Amount.size(1_000_000_000) == "1 GB")
+        #expect(Amount.span(days: 1) == "1 day" && Amount.span(days: 12) == "12 days" && Amount.span(days: 800) == "2 years 2 months" && Amount.span(days: 213) == "7 months")
     }
 }
 

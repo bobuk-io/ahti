@@ -1,4 +1,4 @@
-/* Ahti українською */
+/* uk */
 
 /* Adviser.swift */
 "Lies inside “%@”" = "Лежить усередині «%@»";
@@ -28,22 +28,11 @@
 "Hide List" = "Сховати список";
 "Show List" = "Показати список";
 "Sort Out with %@…" = "Розібрати з %@…";
-"About Ahti" = "Про Ahti";
-"Settings…" = "Налаштування…";
-"Hide Ahti" = "Сховати Ahti";
-"Quit Ahti" = "Завершити Ahti";
-"File" = "Файл";
 "Move to Trash" = "Прибрати у Смітник";
 "Show in Finder" = "Показати у Finder";
 "Sort Out with an Agent…" = "Розібрати з агентом…";
 "Ask Jev About Unclear Folders" = "Запитати Jev про незрозуміле";
-"Edit" = "Редагування";
 "Put Back from Trash" = "Повернути зі Смітника";
-"Cut" = "Вирізати";
-"Copy" = "Скопіювати";
-"Paste" = "Вставити";
-"Select All" = "Вибрати все";
-"View" = "Перегляд";
 "Zoom In" = "Більше";
 "Zoom Out" = "Менше";
 "Whole Map" = "Уся карта";
@@ -52,9 +41,7 @@
 "Into Folder" = "У папку";
 "Up" = "Вгору";
 "Back" = "Назад";
-"Window" = "Вікно";
 "Map" = "Карта";
-"Minimize" = "Згорнути";
 
 /* ContentView.swift */
 "Settings · ⌘," = "Налаштування · ⌘,";
@@ -93,7 +80,7 @@
 "%@ more not shown" = "Ще %@ не показано";
 "Appearance" = "Оформлення";
 "Agent" = "Агент";
-"Until you choose a model and effort, Ahti takes the small model (Luna for Codex, Haiku for Claude, Flash for Gemini) and Low. The agent works in a sandbox: it cannot change files on the disk or read your documents, projects and keys. The talk goes through your own account with the agent." = "Доки модель і Effort не вибрано, Ahti бере молодшу модель (Luna у Codex, Haiku у Claude, Flash у Gemini) і Low. Агент працює в пісочниці: змінювати файли на диску й читати ваші документи, проєкти та ключі вона не дає. Розмова йде через ваш обліковий запис в агента.";
+"Until you choose a model and effort, Ahti takes the small model (Luna for Codex, Haiku for Claude, Flash for Gemini) and Low. The agent works in a sandbox: it cannot change files on the disk or read your documents, projects and keys. The talk goes through your own account with the agent." = "Доки модель і зусилля не вибрано, Ahti бере молодшу модель (Luna у Codex, Haiku у Claude, Flash у Gemini) і низьке зусилля. Агент працює в пісочниці: змінювати файли на диску й читати ваші документи, проєкти та ключі вона не дає. Розмова йде через ваш обліковий запис в агента.";
 "Key" = "Ключ";
 "Paste the key" = "Вставте ключ";
 "Taken from TYPESAFE_API_KEY" = "Взято з TYPESAFE_API_KEY";
@@ -309,6 +296,7 @@
 
 /* Inside.swift */
 "Folder" = "Папка";
+"File" = "Файл";
 "Downloaded packages" = "Завантажені пакети";
 "npx programs" = "Програми npx";
 "npm logs" = "Журнали npm";
@@ -641,14 +629,8 @@
 "Xcode downloads it again." = "Xcode завантажить її знову.";
 
 /* Words.swift */
-"%@ KB" = "%@ КБ";
-"%@ MB" = "%@ МБ";
-"%@ GB" = "%@ ГБ";
 "almost nothing" = "майже нічого";
 "about %@" = "близько %@";
-"%@ day|%@ days" = "%@ день|%@ дні|%@ днів";
-"%@ month|%@ months" = "%@ місяць|%@ місяці|%@ місяців";
-"%@ year|%@ years" = "%@ рік|%@ роки|%@ років";
 "Comes back" = "Повернеться саме";
 "Personal" = "Особисте";
 "Unclear" = "Незрозуміло";

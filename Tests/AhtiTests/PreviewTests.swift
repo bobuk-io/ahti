@@ -71,7 +71,7 @@ import Testing
         let store = theme(false), prefs = AgentChatPreferences(defaults: defaults, defaultAgent: .codex)
         try await draw(SettingsView(theme: store, preferences: prefs, asksAgent: false), out, "settings", CGSize(width: 480, height: 1000), dark: false)
         let h = try Home(), adviser = Adviser(model: Model(places: h.places, remover: h.remover, key: { "" }), preferences: prefs, folder: h.dir.url) { throw CancellationError() }
-        try await draw(AgentChatView(session: adviser.session, agent: "Codex", intro: Adviser.intro, emptyTitle: "What shall we sort out?", starters: Adviser.starters, tokens: store.tokens)
+        try await draw(AgentChatView(session: adviser.session, agent: "Codex", intro: Adviser.intro, emptyTitle: L("What shall we sort out?"), starters: Adviser.starters, tokens: store.tokens)
             .themedSurface(store), out, "chat", CGSize(width: 480, height: 580), dark: false)
     }
 

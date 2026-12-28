@@ -98,13 +98,13 @@ struct RuleBar: View {
 
     @ViewBuilder private var rule: some View {
         Text(L("Bigger than")).fixedSize()
-        Menu(Words.size(model.level.least)) {
-            ForEach(model.level.scale.sizes, id: \.self) { n in Button(Words.size(n)) { model.level.least = n } }
+        Menu(Amount.size(model.level.least)) {
+            ForEach(model.level.scale.sizes, id: \.self) { n in Button(Amount.size(n)) { model.level.least = n } }
         }
         .fixedSize()
         Text(L("and not used for")).fixedSize()
-        Menu(Words.span(model.level.rest)) {
-            ForEach(model.level.scale.ages, id: \.self) { n in Button(n == 0 ? L("Any time") : Words.span(n)) { model.level.rest = n } }
+        Menu(Amount.span(days: model.level.rest)) {
+            ForEach(model.level.scale.ages, id: \.self) { n in Button(n == 0 ? L("Any time") : Amount.span(days: n)) { model.level.rest = n } }
         }
         .fixedSize()
     }
@@ -130,7 +130,7 @@ struct Reading: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large)
-            Text(Words.size(model.count.bytes)).font(.system(size: 20, weight: .semibold)).monospacedDigit()
+            Text(Amount.size(model.count.bytes)).font(.system(size: 20, weight: .semibold)).monospacedDigit()
             Text(title).foregroundStyle(tokens.mutedColor).monospacedDigit()
             if case .look = model.busy { Button(L("Stop")) { model.cancel() }.buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette())).keyboardShortcut(.cancelAction) }
         }
@@ -188,7 +188,7 @@ struct PathBar: View {
     }
 
     private var rest: String {
-        let size = Words.size(model.level.restBytes)
+        let size = Amount.size(model.level.restBytes)
         if let rest = model.level.remainder { return "\(rest): \(size)" }
         return model.level.restCount > 0 ? L("\(size) more in small things") : L("\(size) more not shown")
     }

@@ -94,7 +94,7 @@ public enum Advisor {
         for (i, it) in items.enumerated() {
             let folder = it.shownIn ?? (it.path as NSString).deletingLastPathComponent
             let line = Line(n: i + 1, name: short(it.name), in: folder == places.home ? "~" : places.rel(folder).map { "~/" + $0 } ?? folder,
-                            size: Words.size(it.bytes), idle_days: it.idle, is: it.what, care: it.care.rawValue,
+                            size: Amount.size(it.bytes), idle_days: it.idle, is: it.what, care: it.care.rawValue,
                             marked: marked.contains(it.id) ? true : nil, contains: inside[it.id].map { $0.map(short) }, git: reports[it.id].map { long($0.words) },
                             project: homes[it.id].map { h in "\(places.rel(h.root).map { "~/" + $0 } ?? h.root): \(long(h.words))" })
             guard let data = try? coder.encode(line), let text = String(data: data, encoding: .utf8), used + data.count + 1 <= room else {

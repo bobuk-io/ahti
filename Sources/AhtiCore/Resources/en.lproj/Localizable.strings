@@ -1,4 +1,4 @@
-/* Ahti in English: written by Scripts/localize.py from the code. */
+/* English: written by Scripts/release/localize.py from the code. */
 
 /* Adviser.swift */
 "Lies inside “%@”" = "Lies inside “%@”";
@@ -28,22 +28,11 @@
 "Hide List" = "Hide List";
 "Show List" = "Show List";
 "Sort Out with %@…" = "Sort Out with %@…";
-"About Ahti" = "About Ahti";
-"Settings…" = "Settings…";
-"Hide Ahti" = "Hide Ahti";
-"Quit Ahti" = "Quit Ahti";
-"File" = "File";
 "Move to Trash" = "Move to Trash";
 "Show in Finder" = "Show in Finder";
 "Sort Out with an Agent…" = "Sort Out with an Agent…";
 "Ask Jev About Unclear Folders" = "Ask Jev About Unclear Folders";
-"Edit" = "Edit";
 "Put Back from Trash" = "Put Back from Trash";
-"Cut" = "Cut";
-"Copy" = "Copy";
-"Paste" = "Paste";
-"Select All" = "Select All";
-"View" = "View";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
 "Whole Map" = "Whole Map";
@@ -52,9 +41,7 @@
 "Into Folder" = "Into Folder";
 "Up" = "Up";
 "Back" = "Back";
-"Window" = "Window";
 "Map" = "Map";
-"Minimize" = "Minimize";
 
 /* ContentView.swift */
 "Settings · ⌘," = "Settings · ⌘,";
@@ -309,6 +296,7 @@
 
 /* Inside.swift */
 "Folder" = "Folder";
+"File" = "File";
 "Downloaded packages" = "Downloaded packages";
 "npx programs" = "npx programs";
 "npm logs" = "npm logs";
@@ -641,14 +629,8 @@
 "Xcode downloads it again." = "Xcode downloads it again.";
 
 /* Words.swift */
-"%@ KB" = "%@ KB";
-"%@ MB" = "%@ MB";
-"%@ GB" = "%@ GB";
 "almost nothing" = "almost nothing";
 "about %@" = "about %@";
-"%@ day|%@ days" = "%@ day|%@ days";
-"%@ month|%@ months" = "%@ month|%@ months";
-"%@ year|%@ years" = "%@ year|%@ years";
 "Comes back" = "Comes back";
 "Personal" = "Personal";
 "Unclear" = "Unclear";

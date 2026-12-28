@@ -1,3 +1,4 @@
+import BobukCore
 import Foundation
 
 /// The two scales of the map and the rule its corner sets. 0 to 1 from the left and from the bottom.
@@ -59,8 +60,8 @@ public struct Scale: Sendable, Equatable {
                      (730, L("2 years")), (1096, L("3 years")), (1826, L("5 years"))]
         var sets = [Array(named.reversed())]
         if lens.isClose {
-            sets.append((1...72).reversed().map { m in let d = Int((Double(m) * 30.4).rounded()); return (d, Words.span(d)) })
-            sets.append((1..<30).reversed().map { ($0, Words.span($0)) })
+            sets.append((1...72).reversed().map { m in let d = Int((Double(m) * 30.4).rounded()); return (d, Amount.span(days: d)) })
+            sets.append((1..<30).reversed().map { ($0, Amount.span(days: $0)) })
         }
         var out: [(days: Int, name: String)] = []
         for set in sets {

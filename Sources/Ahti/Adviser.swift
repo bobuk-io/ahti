@@ -108,7 +108,7 @@ import SwiftUI
         let drop = advice.values.filter { $0.drop && !$0.asked }.count
         let unsaved = on.filter { !model.gitRisks($0).isEmpty }.map { Self.quote($0.name) }
         let notes = [
-            on.isEmpty ? nil : L("Marked: \(on.count), \(Words.size(on.reduce(0) { $0 + $1.bytes }))."),
+            on.isEmpty ? nil : L("Marked: \(on.count), \(Amount.size(on.reduce(0) { $0 + $1.bytes }))."),
             own.isEmpty ? nil : L("Personal among them: \(own.joined(separator: ", "))."),
             unsaved.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.joined(separator: ", "))."),
             off == 0 ? nil : L("Marks taken away: \(off)."),

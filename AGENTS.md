@@ -17,8 +17,8 @@
   to `Model.learn`, which gives way to every action; until it ends (`Level.settled`) nothing is
   proposed, and `Level.chosen` keeps what the person marked.
 - The code speaks English: every text a person sees is `L("…")`, a number with its word is `L(n, "%@ file|%@ files")`,
-  and ru and uk stand in `Sources/AhtiCore/Resources`. After a change of texts run `Scripts/localize.py`; the tests
-  fail on a missing translation. `AHTI_LANGUAGE=ru` draws previews in one language. Text that a model reads stays English.
+  and ru and uk stand in `Sources/AhtiCore/Resources`. After a change of texts run `Scripts/release/localize.py`; the tests
+  fail on a missing translation. `BOBUKKIT_LANGUAGE=ru` draws previews in one language. Text that a model reads stays English.
 - A root view reads `theme` in its own `body`, never in a `rootView` closure: that one runs once and
   keeps the old colours.
 - Only `Remover` changes the disk. Everything goes to the Trash after a new check of the same file;

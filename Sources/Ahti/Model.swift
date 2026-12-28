@@ -1,3 +1,4 @@
+import BobukCore
 import AhtiCore
 import AppKit
 import BobukSystem
@@ -363,7 +364,7 @@ struct Level {
         }
         if !moved.isEmpty { swept.append(moved) }
         let gone = moved
-        let frees = Words.frees(await offMain { Item.frees(gone.map(\.item)) }), bytes = Words.size(moved.reduce(0) { $0 + $1.item.bytes })
+        let frees = Words.frees(await offMain { Item.frees(gone.map(\.item)) }), bytes = Amount.size(moved.reduce(0) { $0 + $1.item.bytes })
         note = [moved.isEmpty ? nil : L("\(bytes) in the Trash. Emptying it frees \(frees)."), forgotten(moved.map(\.item)), Self.say(refused, L("Not removed"))].compactMap { $0 }.joined(separator: " ")
         work = nil
         busy = nil
@@ -503,7 +504,7 @@ struct Level {
         }
         unsaved = got.filter { !gitRisks($0).isEmpty }.map(\.name)
         askGit()
-        let size = Words.size(got.reduce(0) { $0 + $1.bytes })
+        let size = Amount.size(got.reduce(0) { $0 + $1.bytes })
         note = [got.isEmpty ? nil : L("Added to the list: \(got.count), \(size)."), personal.isEmpty ? nil : L("Personal among the marked: \(personal.joined(separator: ", "))."),
                 unsaved.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.joined(separator: ", "))."),
                 missed.isEmpty ? nil : L("Not added: \(missed.joined(separator: ", ")).")].compactMap { $0 }.joined(separator: " ")

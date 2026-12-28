@@ -1,3 +1,4 @@
+import BobukCore
 import AhtiCore
 import BobukUI
 import SwiftUI
@@ -13,7 +14,7 @@ struct ThingsList: View {
         let level = model.level, listed = level.listed, marked = level.marked
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Words.size(model.work?.bytes ?? model.markedFrees)).font(.system(size: 20, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
+                Text(Amount.size(model.work?.bytes ?? model.markedFrees)).font(.system(size: 20, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
                 Text(model.work != nil ? (model.busy == .restore ? L("Already back") : L("Already in the Trash")) : level.sealed != nil ? L("View only") : marked.isEmpty ? L("Nothing marked, \(listed.count) in the list") : L("\(marked.allSatisfy(\.tied) ? L("Will be freed") : L("Will be freed at most")). Marked \(marked.count) of \(listed.count)\(looks)"))
                     .font(.system(size: 12)).foregroundStyle(tokens.mutedColor)
             }
@@ -134,7 +135,7 @@ struct ThingsList: View {
     /// How big the marked things look when clones hide the truth.
     private var looks: String {
         let bytes = model.level.marked.reduce(0) { $0 + $1.bytes }
-        return Double(model.markedFrees) < Double(bytes) * 0.9 ? L(", looks like \(Words.size(bytes))") : ""
+        return Double(model.markedFrees) < Double(bytes) * 0.9 ? L(", looks like \(Amount.size(bytes))") : ""
     }
 
     private var title: String {
@@ -212,7 +213,7 @@ struct ThingRow: View {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 4) {
                     Circle().fill(item.care.color).frame(width: 6, height: 6)
-                    Text("\(item.what), \(Words.span(item.idle))").lineLimit(1)
+                    Text("\(item.what), \(Amount.span(days: item.idle))").lineLimit(1)
                 }
                 .font(.system(size: 11)).foregroundStyle(tokens.mutedColor)
                 if let git {
@@ -223,8 +224,8 @@ struct ThingRow: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(Words.size(item.bytes)).font(.system(size: 13)).foregroundStyle(marked ? tokens.inkColor : tokens.mutedColor)
-                if item.shares { Text(L("frees \(item.frees < 1_000_000 ? "0" : Words.size(item.frees))")).font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
+                Text(Amount.size(item.bytes)).font(.system(size: 13)).foregroundStyle(marked ? tokens.inkColor : tokens.mutedColor)
+                if item.shares { Text(L("frees \(item.frees < 1_000_000 ? "0" : Amount.size(item.frees))")).font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
             }
             .monospacedDigit().fixedSize()
             Button(L("Inside"), systemImage: "chevron.forward", action: enter)

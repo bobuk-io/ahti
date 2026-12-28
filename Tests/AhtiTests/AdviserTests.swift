@@ -292,7 +292,7 @@ extension OnTheMainThread { @MainActor @Suite struct AdviserTests {
         let theme = ThemeStore(defaults: defaults, appliesToApplication: false)
         let app = AppDelegate(model: m, theme: theme, adviser: Adviser(model: m, preferences: AgentChatPreferences(defaults: defaults), folder: h.dir.url) { throw CancellationError() })
         #expect(app.map.prepare() is ChromeWindow && app.settings.prepare() is ChromeWindow)
-        let items = app.makeMenu().items.flatMap { $0.submenu?.items ?? [] }
+        let items = app.makeMenu().bar.items.flatMap { $0.submenu?.items ?? [] }
         let keys = items.filter { !$0.keyEquivalent.isEmpty }.map { "\($0.keyEquivalentModifierMask.rawValue) \($0.keyEquivalent)" }
         #expect(Set(keys).count == keys.count)
         for it in items where it.target === app { #expect(app.responds(to: it.action)) }

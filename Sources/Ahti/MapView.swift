@@ -1,3 +1,4 @@
+import BobukCore
 import AhtiCore
 import BobukUI
 import SwiftUI
@@ -107,7 +108,7 @@ struct MapView: View {
                 .contentShape(Circle().inset(by: -8))
                 .gesture(drag(plot, level, x: true, y: true))
                 .help(L("Drag the corner to change the rule"))
-                .accessibilityLabel(L("Limit: bigger than \(Words.size(level.least)), not used for \(Words.span(level.rest))"))
+                .accessibilityLabel(L("Limit: bigger than \(Amount.size(level.least)), not used for \(Amount.span(days: level.rest))"))
     }
 
     /// Each side of the rule moves alone too.
@@ -140,7 +141,7 @@ struct MapView: View {
         if level.items.isEmpty { return }
         for n in level.scale.sizeLines(level.lens) {
             rule(CGPoint(x: f.minX, y: plot.y(n)), CGPoint(x: f.maxX, y: plot.y(n)), line, 0.5)
-            ctx.draw(Text(Words.size(n)).font(.system(size: 11).monospacedDigit()).foregroundStyle(muted), at: CGPoint(x: f.minX - 12, y: plot.y(n)), anchor: .trailing)
+            ctx.draw(Text(Amount.size(n)).font(.system(size: 11).monospacedDigit()).foregroundStyle(muted), at: CGPoint(x: f.minX - 12, y: plot.y(n)), anchor: .trailing)
         }
         let corner = CGPoint(x: plot.x(level.rest), y: plot.y(level.least))
         // Close up, dots and the rule go on behind the edges of the view.
@@ -200,7 +201,7 @@ struct MapView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(it.name).font(.system(size: 13, weight: .semibold)).lineLimit(2)
                 Spacer(minLength: 8)
-                Text(Words.size(it.bytes)).monospacedDigit()
+                Text(Amount.size(it.bytes)).monospacedDigit()
             }
             Text("\(it.what). \(Words.since(it)).").font(.system(size: 12))
             if it.shares { Text(L("Frees \(Words.frees(it.frees)): some of the files are clones and share space with others.")).font(.system(size: 12)) }

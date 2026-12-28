@@ -1,3 +1,4 @@
+import BobukCore
 import AhtiCore
 import AppKit
 import BobukUI
@@ -29,7 +30,7 @@ import SwiftUI
 
     func applicationDidFinishLaunching(_: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.mainMenu = makeMenu()
+        makeMenu().install()
         map.show()
         Task { await model.scan() }
     }
@@ -77,7 +78,7 @@ import SwiftUI
     private func follow() {
         withObservationTracking {
             let level = model.level
-            let title = level.folder.map { "\($0.name) · \(Words.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Words.size(model.free)) free") : "Ahti")
+            let title = level.folder.map { "\($0.name) · \(Amount.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Amount.size(model.free)) free") : "Ahti")
             back.isEnabled = model.levels.count > 1
             reload.isEnabled = model.isIdle
             let done = model.work.flatMap { $0.total > 1 ? Double($0.done) / Double($0.total) : nil }
@@ -127,59 +128,30 @@ import SwiftUI
         }
     }
 
-    func makeMenu() -> NSMenu {
-        let main = NSMenu()
-        func menu(_ title: String, _ fill: (NSMenu) -> Void) {
-            let m = NSMenu(title: title)
-            fill(m)
-            main.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = m
+    func makeMenu() -> MainMenu {
+        let menu = MainMenu(app: "Ahti", target: self, settings: #selector(showSettings))
+        menu.file {
+            $0.item(L("Move to Trash"), #selector(sweep), "\u{8}")
+            $0.item(L("Show in Finder"), #selector(reveal), "r", [.command, .shift])
+            $0.line()
+            $0.item(L("Sort Out with an Agent…"), #selector(askAgent), "j")
+            $0.item(L("Ask Jev About Unclear Folders"), #selector(askJev))
         }
-        func own(_ m: NSMenu, _ title: String, _ action: Selector, _ key: String = "", _ flags: NSEvent.ModifierFlags = .command) {
-            let it = m.addItem(withTitle: title, action: action, keyEquivalent: key)
-            it.keyEquivalentModifierMask = flags
-            it.target = self
+        menu.edit(undo: { $0.item(L("Put Back from Trash"), #selector(putBack), "z") })
+        menu.view {
+            $0.item(L("Zoom In"), #selector(zoomIn), "=")
+            $0.item(L("Zoom Out"), #selector(zoomOut), "-")
+            $0.item(L("Whole Map"), #selector(zoomAll), "0")
+            $0.line()
+            $0.item(L("Hide List"), #selector(toggleList), "l", [.command, .option])
+            $0.item(L("Read the Disk Again"), #selector(scan), "r")
         }
-        menu("Ahti") { m in
-            m.addItem(withTitle: L("About Ahti"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-            m.addItem(.separator())
-            own(m, L("Settings…"), #selector(showSettings), ",")
-            m.addItem(.separator())
-            m.addItem(withTitle: L("Hide Ahti"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-            m.addItem(withTitle: L("Quit Ahti"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.menu(L("Go")) {
+            $0.item(L("Into Folder"), #selector(goIn), "\u{F701}")
+            $0.item(L("Up"), #selector(goUp), "\u{F700}")
+            $0.item(L("Back"), #selector(goBack), "[")
         }
-        menu(L("File")) { m in
-            own(m, L("Move to Trash"), #selector(sweep), "\u{8}")
-            own(m, L("Show in Finder"), #selector(reveal), "r", [.command, .shift])
-            m.addItem(.separator())
-            own(m, L("Sort Out with an Agent…"), #selector(askAgent), "j")
-            own(m, L("Ask Jev About Unclear Folders"), #selector(askJev))
-        }
-        menu(L("Edit")) { m in
-            own(m, L("Put Back from Trash"), #selector(putBack), "z")
-            m.addItem(.separator())
-            m.addItem(withTitle: L("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-            m.addItem(withTitle: L("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-            m.addItem(withTitle: L("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-            m.addItem(withTitle: L("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        }
-        menu(L("View")) { m in
-            own(m, L("Zoom In"), #selector(zoomIn), "=")
-            own(m, L("Zoom Out"), #selector(zoomOut), "-")
-            own(m, L("Whole Map"), #selector(zoomAll), "0")
-            m.addItem(.separator())
-            own(m, L("Hide List"), #selector(toggleList), "l", [.command, .option])
-            own(m, L("Read the Disk Again"), #selector(scan), "r")
-        }
-        menu(L("Go")) { m in
-            own(m, L("Into Folder"), #selector(goIn), "\u{F701}")
-            own(m, L("Up"), #selector(goUp), "\u{F700}")
-            own(m, L("Back"), #selector(goBack), "[")
-        }
-        menu(L("Window")) { m in
-            own(m, L("Map"), #selector(showMap), "1")
-            m.addItem(withTitle: L("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-            NSApplication.shared.windowsMenu = m
-        }
-        return main
+        menu.window { $0.item(L("Map"), #selector(showMap), "1") }
+        return menu
     }
 }
