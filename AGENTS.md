@@ -36,9 +36,12 @@
   `AHTI_APPS` for the app), never the real one, and a fake agent, never a real account. Previews:
   `BOBUKKIT_PREVIEW_DIR=<dir> swift test --filter Preview` draws the windows on invented things.
 - Design: `docs/design.md`.
-- Version control is spruce (`.spruce/config.toml`), not plain git: one branch is one task, `spruce commit`
-  has no message, `spruce desc` sets the message on main. `main` is local; the Merge train of CM moves it
-  and pushes it to `bobuk-io/ahti`. Never use `git commit`, `git push` or `git rebase` here.
+- Version control is spruce (`.spruce/config.toml`): one branch is one task, `spruce commit` has no
+  message, `spruce desc` sets the message on main. `main` is local; the Merge train of CM moves it and
+  pushes it to `bobuk-io/ahti`.
+- The Homebrew cask is `Scripts/homebrew_cask.rb`; the Deploy fills in the version and writes it to the tap.
+  Its `zap` names only what this app makes: an older app with the same name kept its own files in
+  `~/Library/Application Support/Ahti`.
 - Plans and decisions the person should read go to a folio file: `folio new`, then `folio open`. It lands
   in `.folio/`, which git ignores; what was decided goes to lorebook with `lb add`.
 - Releases use the shared kit (`Scripts/release/README.md`), like every bobuk-io app. Never run
