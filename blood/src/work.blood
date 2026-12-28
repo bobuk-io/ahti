@@ -1,0 +1,139 @@
+/// The slow and the risky work: scanning, moving to the Trash and back, asking Jev.
+/// Each runs in a process of its own (`ahti --job NAME IN OUT`), so the window never waits.
+namespace ahti
+
+@derive(std.Json) pub struct Report {
+    pub items: Vec<Item>
+    pub free: u64
+    pub closed: u64
+    pub files: u64
+    pub ms: u64
+}
+
+@derive(std.Json) pub struct Moved { pub path: str, pub to: str, pub why: str = "" }
+@derive(std.Json) pub struct Moves { pub list: Vec<Moved> }
+@derive(std.Json) pub struct Plan { pub items: Vec<Item> }
+
+/// `AHTI_HOME` and `AHTI_APPS` point the program at another tree, for tests and demos.
+pub fn home() -> str needs { std.sys.Env } { std.sys.Env.var_non_empty("AHTI_HOME") ?? (std.sys.Env.var_non_empty("HOME") ?? "/var/empty") }
+pub fn apps() -> str needs { std.sys.Env } { std.sys.Env.var_non_empty("AHTI_APPS") ?? "/Applications" }
+
+fn run(program: str, args: [str], secs: u64) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(program)
+    for k in 0..args.len { std.sys.arg(mut cmd, args[k]) }
+    std.sys.timeout(mut cmd, secs * 1_000_000_000)
+    std.sys.Process.run_status(cmd)?
+}
+
+fn now_s() -> u64 needs { std.sys.Clock } { std.sys.Clock.wall().ns.to_u64() / 1_000_000_000 }
+
+pub fn scan(note: str) -> Report needs { std.tasks.Tasks, std.os.Libc, walk.DarwinBulkSys, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process } {
+    let began = std.sys.Clock.now()
+    let seen = Seen.new(note)
+    let root = home()
+    let from = root.len() + 1
+    let now = now_s()
+    let items: Vec<Item> = []
+    if survey(root, seen, { p => p.len() > from && home_rule(p[from..p.len()], true, 0, 0).how == .Hide }) is .Some(big) {
+        let _ = pick(big, root, "", 0, now, mut items)
+    }
+    let shared = apps()
+    if survey(shared, seen, { _p => false }) is .Some(big) { pick_apps(big, shared, now, mut items) }
+    spotlight(mut items, now)
+    items.sort_by() { a, b => if b.bytes < a.bytes { .Less } else if b.bytes > a.bytes { .Greater } else { .Equal } }
+    Report { items, free: free_bytes(root), closed: seen.closed.load(.Relaxed), files: seen.files.load(.Relaxed), ms: (std.sys.Clock.now() - began) / 1_000_000 }
+}
+
+fn free_bytes(root: str) -> u64 needs { std.sys.Process } {
+    try {
+        let lines = run("/bin/df", ["-Pk", root.clone()], 10)?.stdout.lines()
+        if lines.len() < 2 { return 0 }
+        let cols: Vec<str> = []
+        for c in lines[1].split(" ") { if !c.is_empty() { cols.push(c.clone()) } }
+        if cols.len() < 4 { 0 } else { (std.num.parse_u64(cols[3]) ?? 0) * 1024 }
+    } catch { std.sys.IoError { .. } => 0 }
+}
+
+/// Asks Spotlight for the last launch and the install day, a hundred things at a time.
+fn spotlight(mut items: Vec<Item>, now: u64) needs { std.sys.Process } {
+    let at: u64 = 0
+    while at < items.len() {
+        let end = if at + 100 < items.len() { at + 100 } else { items.len() }
+        // The answer comes sorted by attribute name: DateAdded, then LastUsedDate.
+        let args: Vec<str> = ["-raw", "-name", "kMDItemDateAdded", "-name", "kMDItemLastUsedDate"]
+        for i in at..end { args.push(items[i].path.clone()) }
+        let got = try { read_dates(run("/usr/bin/mdls", args.view_of(), 60)?.stdout) } catch { std.sys.IoError { .. } => [] }
+        // One missing file spoils the whole answer; then this batch keeps the dates of its files.
+        let whole = got.len() == (end - at) * 2
+        for i in at..end {
+            let k = (i - at) * 2
+            if whole { date(mut items[i], got[k + 1], got[k], now) } else { date(mut items[i], 0, 0, now) }
+        }
+        at = end
+    }
+}
+
+/// Checks a thing once more right before it is moved: the same file as in the scan, not a link,
+/// inside the folders the program works with, and still not something it must never touch.
+pub fn refuse(it: Item, root: str, shared: str) -> str needs { std.sys.Fs } {
+    let parts = it.path.split("/")
+    for p in parts { if p == ".." || p == "." { return "Странный путь" } }
+    let inside = if it.path.starts_with("$root/") {
+        let how = home_rule(it.path[root.len() + 1..it.path.len()], true, 0, 0).how
+        how == .Unit || how == .Dig
+    } else { it.path.starts_with("$shared/") && parts.len() == shared.split("/").len() + 1 }
+    if !inside { return "Эту папку Ahti не трогает" }
+    try {
+        let st = std.sys.Fs.lstat(it.path)?
+        if st.kind is std.sys.FileKind.Symlink { return "Теперь это ссылка" }
+        if st.inode != it.ino || st.dev != it.dev { return "Изменилось после проверки диска" }
+        ""
+    } catch { std.sys.IoError { .. } => "Уже не найдено" }
+}
+
+/// `trash -v` prints: # Moved "FROM" to "TO"
+pub fn landed(said: str) -> str {
+    for line in said.lines() {
+        if line.starts_with("# Moved \"") && line.ends_with("\"") {
+            let cut = try { line.find("\" to \"")? } catch { NotFound { .. } => continue }
+            return line[cut + 6..line.len() - 1].clone()
+        }
+    }
+    ""
+}
+
+pub fn sweep(plan: Plan) -> Moves needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let root = home()
+    let shared = apps()
+    let test_bin = std.sys.Env.var_non_empty("AHTI_TRASH") ?? ""
+    let out: Vec<Moved> = []
+    for i in 0..plan.items.len() {
+        let path = plan.items[i].path.clone()
+        let why = refuse(plan.items[i], root, shared)
+        if !why.is_empty() { out.push(Moved { path, to: "", why }); continue }
+        let to = try {
+            if test_bin.is_empty() {
+                let r = run("/usr/bin/trash", ["-v", path.clone()], 120)?
+                landed("${r.stdout}\n${r.stderr}")
+            } else {
+                let place = "$test_bin/$i ${title_leaf(path)}"
+                std.sys.Fs.rename(path, place)?
+                place
+            }
+        } catch { std.sys.IoError { .. } => "" }
+        out.push(Moved { why: if to.is_empty() { "macOS не разрешила" } else { "" }, path, to })
+    }
+    Moves { list: out }
+}
+
+/// Puts things back. Never writes over anything that has appeared in the old place.
+pub fn restore(moves: Moves) -> Moves needs { std.sys.Fs } {
+    let out: Vec<Moved> = []
+    for m in moves.list {
+        let why = try {
+            if std.sys.Fs.exists(m.path)? { "Место уже занято" } else { std.sys.Fs.rename(m.to, m.path)?; "" }
+        } catch { std.sys.IoError { .. } => "Не вернулось, вещь осталась в Корзине" }
+        out.push(Moved { path: m.path.clone(), to: m.to.clone(), why })
+    }
+    Moves { list: out }
+}

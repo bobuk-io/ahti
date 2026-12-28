@@ -1,0 +1,196 @@
+/// Ahti: finds what takes space and has not been used for long, and moves it to the Trash.
+///   ahti                                 the window
+///   ahti --list                          the scan as text
+///   ahti --shot PNG [--from REPORT.json] one frame of the window, for checks
+///   ahti --smoke [--steps sweep,undo,ask,scan]  the real window, hidden, for checks
+///   ahti --job NAME IN OUT               one piece of work for the window
+namespace ahti
+
+/// The state, and the folder through which the window and its worker process talk.
+/// `pid` is the worker that runs now, 0 when there is none.
+struct Live { s: State, dir: str, pid: u32 = 0 }
+
+fn arg(name: str) -> str needs { std.sys.Env } {
+    let args = std.os.args()
+    for i in 0..args.len() { if args[i] == name && i + 1 < args.len() { return args[i + 1].clone() } }
+    ""
+}
+
+fn save(path: str, text: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.write_atomic(path, std.bytes.of_str(text))?; true } catch { std.sys.IoError { .. } => false }
+}
+
+fn load<T: std.Json>(path: str) -> Option<T> needs { std.sys.Fs } {
+    try { .Some(std.json.decode<T>(std.sys.Fs.read_text(path)?)?) } catch {
+        std.sys.IoError { .. } => .None
+        std.Malformed { .. } => .None
+        std.json.Bad { .. } => .None
+    }
+}
+
+fn say(line: str) needs { std.sys.Stdio } { try { std.sys.Stdio.write_out("$line\n")? } catch { std.sys.IoError { .. } => {} } }
+
+/// The corner pulled far past the bottom left end.
+fn on_corner(mut s: State) { update(mut s, .Grab); update(mut s, .Pull(-2.0, 2.0)) }
+
+fn job_name(j: Job) -> str {
+    match j { .Scan => "scan", .Sweep => "sweep", .Restore => "restore", .Ask => "ask", _ => "" }
+}
+
+/// Starts the wanted job. Quick ones (Settings, Finder) are only handed to macOS.
+fn launch(mut l: Live) needs { std.sys.Fs, std.sys.Process } {
+    let j = l.s.want
+    l.s.want = .None
+    if j == .None { return }
+    if j == .Access || j == .Reveal {
+        let args: Vec<str> = if j == .Access { ["x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"] } else { ["-R", l.s.items[l.s.look].path.clone()] }
+        try { let _ = run("/usr/bin/open", args.view_of(), 10)? } catch { std.sys.IoError { .. } => {} }
+        return
+    }
+    let body = match j {
+        .Sweep => { let p = Plan { items: [] }; for i in 0..l.s.items.len() { if picked(l.s, i) { p.items.push(l.s.items[i].clone()) } }; std.json.encode(p) }
+        .Restore => { let m = Moves { list: [] }; for x in l.s.moves { m.list.push(x.clone()) }; std.json.encode(m) }
+        .Ask => { let p = Plan { items: [] }; for x in l.s.items { if wanted(x) { p.items.push(x.clone()) } }; std.json.encode(p) }
+        _ => ""
+    }
+    let input = "${l.dir}/in"
+    let output = "${l.dir}/out"
+    let _ = save("${l.dir}/note", "0 0")
+    let ok = save(input, body) && save(output, "")
+    if ok {
+        try {
+            let cmd = std.sys.command(std.sys.Process.self_path()?)
+            for a in ["--job", job_name(j), input, output, "${l.dir}/note"] { std.sys.arg(mut cmd, a.clone()) }
+            let k = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true })?
+            match std.sys.IoChild.detach(move k) {
+                .Ok(pid) => l.pid = pid
+                .Err(e) => { let std.sys.IoDetachError { child, .. } = move e; std.sys.IoChild.abort(move child); fail std.sys.io(.Invalid, "") }
+            }
+            l.s.busy = j
+            l.s.files = 0
+            l.s.bytes = 0
+            l.s.note = ""
+            return
+        } catch { std.sys.IoError { .. } => {} }
+    }
+    l.s.note = "Не получилось начать. Проверьте, есть ли место на диске."
+}
+
+fn ended(pid: u32) -> bool needs { std.sys.ProcSys } {
+    try { !(std.sys.peek_child_exit(pid.to_i32())? is .None) } catch { std.sys.IoError { .. } => true }
+}
+
+/// Looks at the running job. True while it is worth looking again.
+fn watch(mut l: Live) -> bool needs { std.sys.Fs, std.sys.ProcSys } {
+    if l.pid == 0 { return false }
+    if !ended(l.pid) {
+        let p = try { std.sys.Fs.read_text("${l.dir}/note")? } catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }.split(" ")
+        if p.len() == 2 { l.s.files = std.num.parse_u64(p[0]) ?? 0; l.s.bytes = std.num.parse_u64(p[1]) ?? 0 }
+        return true
+    }
+    l.pid = 0
+    let j = l.s.busy
+    l.s.busy = .None
+    let out = "${l.dir}/out"
+    let fine = match j {
+        .Scan => if load<Report>(out) is .Some(r) { scanned(mut l.s, move r); true } else { false }
+        .Sweep => if load<Moves>(out) is .Some(m) { swept(mut l.s, m); true } else { false }
+        .Restore => if load<Moves>(out) is .Some(m) { restored(mut l.s, m); true } else { false }
+        .Ask => if load<Plan>(out) is .Some(p) { named(mut l.s, p); true } else { false }
+        _ => true
+    }
+    if !fine {
+        let said = try { std.sys.Fs.read_text(out)? } catch { std.sys.IoError { .. } => "", std.Malformed { .. } => "" }
+        l.s.note = if said.starts_with("!") { said[1..said.len()].clone() } else { "Не получилось. Попробуйте ещё раз." }
+    }
+    false
+}
+
+fn work(name: str, input: str, output: str, note: str) -> u8 needs { std.tasks.Tasks, std.os.Libc, walk.DarwinBulkSys, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process } {
+    let text = if name == "scan" { std.json.encode(scan(note)) }
+        else if name == "sweep" { if load<Plan>(input) is .Some(p) { std.json.encode(sweep(p)) } else { "" } }
+        else if name == "restore" { if load<Moves>(input) is .Some(m) { std.json.encode(restore(m)) } else { "" } }
+        else if name == "ask" { if load<Plan>(input) is .Some(p) { match ask(move p) { .Ok(r) => std.json.encode(r), .Err(why) => "!$why" } } else { "" } }
+        else { "" }
+    if !text.is_empty() && save(output, text) { 0 } else { 1 }
+}
+
+fn window(shot: str, from: str, smoke: bool) -> u8 needs { std.sys.Stdio, std.sys.ProcSys, ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Clock, std.tasks.Tasks, std.os.Libc, walk.DarwinBulkSys } {
+    let w = (std.num.parse_u64(arg("--w")) ?? 1180).to_f32()
+    let h = (std.num.parse_u64(arg("--h")) ?? 780).to_f32()
+    let live = shot.is_empty()
+    let mode = if live { ui.SurfaceMode.Standard { min_w_pt: 970.0, min_h_pt: 660.0, start_hidden: smoke } } else { ui.SurfaceMode.Headless {} }
+    let tmp = try { std.r#test.TempDir.with_prefix("ahti")? } catch { std.sys.IoError { .. } => return 2 }
+    defer std.r#test.TempDir.close_quiet(move tmp)
+    let sh = ui.Window.open(w, h, "Ahti", .Light, mode)
+    if !sh.is_open() { return 2 }
+    defer sh.close()
+    let scene = ui.Scene.open<Msg>(1024, w, h)
+    let l = Live { s: State {}, dir: tmp.path().clone() }
+    if live {
+        l.s.want = .Scan
+    } else {
+        if !from.is_empty() { if load<Report>(from) is .Some(r) { scanned(mut l.s, move r) } } else if arg("--scene") != "wait" { scanned(mut l.s, scan("")) }
+        if arg("--scene") == "wait" { l.s.busy = .Scan; l.s.files = 1_234_567; l.s.bytes = 412_300_000_000 }
+        l.s.look = std.num.parse_u64(arg("--look")) ?? NOTHING
+        if arg("--scene") == "corner" { on_corner(mut l.s) }
+        // One frame of the usual loop, so text is measured with the system font.
+        let _ = sh.post_event(ui.engine.EV_QUIT, 0u32, 0, 0)
+        sh.run_with(mut scene, mut l.s, 16, draw, on)
+        return if sh.screenshot(shot) { 0 } else { 3 }
+    }
+    let text = ui.OutlineText { advance: 8.5 }
+    let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0 })
+    let looked: u64 = 0
+    let steps = arg("--steps").split(",")
+    let step: u64 = if arg("--steps").is_empty() { steps.len() } else { 0 }
+    loop {
+        // Work with the disk happens here, between two events, never inside a click.
+        let changed = l.s.want != .None
+        if changed { launch(mut l) }
+        let now = std.sys.Clock.now()
+        if l.pid != 0 && now >= looked + 150_000_000 {
+            looked = now
+            let _ = watch(mut l)
+            changed = true
+        }
+        if changed { scene.invalidate() }
+        let kind = scene.step_host_with(l.s, mut sh, draw)
+        if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present(mut scene, kind, scene.wants_frame()) }
+        if smoke && l.pid == 0 && l.s.want == .None {
+            let (n, bytes) = chosen(l.s)
+            say("${l.s.items.len()} things, marked $n (${size(bytes)}), away ${l.s.away.len()}, note '${l.s.note}'")
+            if step >= steps.len() { break }
+            let msg: Msg = if steps[step] == "sweep" { .Sweep } else if steps[step] == "undo" { .Undo } else if steps[step] == "ask" { .Ask } else { .Rescan }
+            step += 1
+            update(mut l.s, msg)
+            continue
+        }
+        let wait: u64 = if scene.wants_frame() { 8 } else if l.pid != 0 { 100 } else { 500 }
+        let open = {
+            let into = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
+            sh.poll_inputs_with(wait, mut into, mut scene, mut l.s, text, draw, on)
+        }
+        if !open { break }
+    }
+    // A scan or a question may stop halfway. Moving files must reach its end.
+    if l.pid != 0 {
+        if l.s.busy == .Scan || l.s.busy == .Ask { try { std.sys.Process.kill(l.pid.to_u64(), 15)? } catch { std.os.Errno { .. } => {} } }
+        while !ended(l.pid) { std.sys.Clock.sleep(std.time.millis(50)) }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost, std.tasks.Tasks = std.tasks.PoolTasks, std.os.Libc, std.sys.ProcSys, walk.DarwinBulkSys } {
+        let args = std.os.args()
+        if args.len() >= 5 && args[0] == "--job" { return work(args[1], args[2], args[3], args[4]) }
+        if args.contains("--list") {
+            let r = scan("")
+            for it in r.items { say("${size(it.bytes)}\t${it.idle}\t${care_text(it.care)}\t${it.what}\t${it.path}") }
+            say("${r.files} files, ${r.ms} ms, closed ${r.closed}")
+            return 0
+        }
+        window(arg("--shot"), arg("--from"), args.contains("--smoke"))
+    }
+}

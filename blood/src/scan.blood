@@ -1,0 +1,177 @@
+/// Measures the disk: a parallel walk that keeps only what is big enough to matter.
+/// Reads names, sizes and dates. Never opens a file and never follows a link.
+namespace ahti
+
+/// Smaller things are added up but not kept. Decimal, as Finder counts.
+pub const SMALLEST: u64 = 200_000_000
+
+/// A big file or folder and the big things inside it.
+pub struct Big {
+    pub name: str
+    pub bytes: u64 = 0
+    /// Latest change of any file inside, seconds since 1970.
+    pub newest: u64 = 0
+    pub dir: bool = true
+    pub marks: u64 = 0
+    pub dev: u64 = 0
+    pub ino: u64 = 0
+    pub kids: Vec<Big> = []
+}
+
+/// What the walk has seen so far, shared by the workers.
+pub struct Seen {
+    pub files: std.sync.Atomic<u64>
+    pub bytes: std.sync.Atomic<u64>
+    pub closed: std.sync.Atomic<u64>
+    pub told: std.sync.Atomic<u64>
+    pub note: str
+}
+
+pub fn Seen.new(note: str) -> Seen {
+    Seen { files: std.sync.Atomic.new<u64>(0), bytes: std.sync.Atomic.new<u64>(0), closed: std.sync.Atomic.new<u64>(0), told: std.sync.Atomic.new<u64>(0), note: note.clone() }
+}
+
+/// Writes "files bytes" for the window about five times a second.
+fn tell(s: Seen) needs { std.sys.Fs, std.sys.Clock } {
+    if s.note.is_empty() { return }
+    let now = std.sys.Clock.now()
+    let last = s.told.load(.Relaxed)
+    if now < last + 200_000_000 { return }
+    let (_, won) = s.told.compare_exchange(last, now, .Relaxed, .Relaxed)
+    if !won { return }
+    try { std.sys.Fs.write_atomic(s.note, std.bytes.of_str("${s.files.load(.Relaxed)} ${s.bytes.load(.Relaxed)}"))? } catch { std.sys.IoError { .. } => {} }
+}
+
+/// Buffers one worker uses for every folder: a fresh one each time costs more than the reading.
+struct Scratch { buf: std.bytes.Bytes, names: std.bytes.Bytes, items: Vec<walk.RawDirItem> }
+fn Scratch.new() -> Scratch { Scratch { buf: std.bytes.Bytes.new(), names: std.bytes.Bytes.new(), items: [] } }
+
+/// One listed folder: its own files added up, its subfolders by name.
+struct Listing { big: Big, dirs: Vec<str> }
+
+fn list(path: str, name: str, dev: u64, seen: Seen, mut m: Scratch) -> Option<Listing> needs { std.os.Libc, walk.DarwinBulkSys } {
+    let out = Listing { big: Big { name: name.clone(), dev }, dirs: [] }
+    try {
+        let fd = std.os.DirFd.open_dir_nofollow(path)?
+        defer std.os.DirFd.close_quiet(move fd)
+        let me = fd.fstatat(".", std.os.AT_SYMLINK_NOFOLLOW)?
+        // Another disk or a network share mounted inside the home folder is not this disk.
+        if dev != 0 && std.sys.stat_dev(me) != dev { return .None }
+        out.big.dev = std.sys.stat_dev(me)
+        out.big.ino = std.sys.stat_ino(me)
+        let _ = walk.list_dir_raw(fd, walk.RawListConfig { sort_entries: false, want_meta: true }, { _leaf => true }, mut m.buf, mut m.names, mut m.items)?
+        let files: u64 = 0
+        let bytes: u64 = 0
+        for i in 0..m.items.len() {
+            let it = m.items[i]
+            let leaf = m.names.view_range(it.off.to_u64(), it.off.to_u64() + it.len.to_u64())
+            // A name that is not UTF-8 cannot be shown or passed on, so it is only counted.
+            let label = try { std.text.from_utf8_slice(leaf)? } catch { std.Malformed { .. } => "" }
+            out.big.marks = out.big.marks | mark_of(label)
+            if it.kind is std.sys.FileKind.Dir {
+                if !label.is_empty() { out.dirs.push(label) }
+                continue
+            }
+            files += 1
+            bytes += it.meta.disk
+            out.big.bytes += it.meta.disk
+            if it.kind is std.sys.FileKind.File && label != ".DS_Store" {
+                let at = if it.meta.mtime_ns > 0 { it.meta.mtime_ns.to_u64() / 1_000_000_000 } else { 0 }
+                if at > out.big.newest { out.big.newest = at }
+                if it.meta.disk >= SMALLEST && !label.is_empty() {
+                    let st = fd.fstatat_bytes(leaf, std.os.AT_SYMLINK_NOFOLLOW)?
+                    out.big.kids.push(Big { name: label, bytes: it.meta.disk, newest: at, dir: false, dev: out.big.dev, ino: std.sys.stat_ino(st) })
+                }
+            }
+        }
+        let _ = seen.files.fetch_add(files, .Relaxed)
+        let _ = seen.bytes.fetch_add(bytes, .Relaxed)
+        .Some(out)
+    } catch {
+        std.os.Errno { code } => {
+            if code == std.os.EACCES || code == std.os.EPERM { let _ = seen.closed.fetch_add(1, .Relaxed) }
+            .None
+        }
+    }
+}
+
+fn add(mut to: Big, move kid: Big) {
+    to.bytes += kid.bytes
+    if kid.newest > to.newest { to.newest = kid.newest }
+    if kid.bytes >= SMALLEST { to.kids.push(move kid) }
+}
+
+fn measure(path: str, name: str, dev: u64, seen: Seen, mut m: Scratch) -> Option<Big> needs { std.os.Libc, walk.DarwinBulkSys, std.sys.Fs, std.sys.Clock } {
+    match list(path, name, dev, seen, mut m) {
+        .None => .None
+        .Some(got) => {
+            tell(seen)
+            let Listing { big, dirs } = move got
+            for k in 0..dirs.len() {
+                if measure("$path/${dirs[k]}", dirs[k], big.dev, seen, mut m) is .Some(kid) { add(mut big, kid) }
+            }
+            .Some(big)
+        }
+    }
+}
+
+/// The first levels are listed at once, everything below them is one job per folder.
+const FAN: u64 = 3
+/// Measured on 26 000 files: 4 threads take 0.16 s, 16 take 1.3 s waiting for each other in APFS.
+const WORKERS: u64 = 4
+
+struct Spot { path: str, up: u64, job: bool, big: Big }
+
+/// Measures `root`. `skip` cuts whole branches near the top, so they are not even listed.
+pub fn survey(root: str, seen: Seen, skip: |str| -> bool) -> Option<Big> needs { std.tasks.Tasks, std.os.Libc, walk.DarwinBulkSys, std.sys.Fs, std.sys.Clock } {
+    let m = Scratch.new()
+    let first = list(root, root, 0, seen, mut m)
+    if first is .None { return .None }
+    let spots: Vec<Spot> = []
+    let todo: Vec<(str, u64, u64)> = []
+    if first is .Some(got) {
+        let Listing { big, dirs } = move got
+        for d in dirs { if !skip("$root/$d") { todo.push(("$root/$d", 0, 1)) } }
+        spots.push(Spot { path: root.clone(), up: 0, job: false, big: move big })
+    }
+    let dev = spots[0].big.dev
+    let at: u64 = 0
+    while at < todo.len() {
+        let (path, up, depth) = todo[at].clone()
+        at += 1
+        let parts = path.split("/")
+        let name = parts[parts.len() - 1].clone()
+        if depth >= FAN { spots.push(Spot { path, up, job: true, big: Big { name } }); continue }
+        if list(path, name, dev, seen, mut m) is .Some(got) {
+            let Listing { big, dirs } = move got
+            let me = spots.len()
+            for d in dirs { if !skip("$path/$d") { todo.push(("$path/$d", me, depth + 1)) } }
+            spots.push(Spot { path, up, job: false, big: move big })
+        }
+    }
+    let jobs: Vec<(u64, str)> = []
+    for i in 0..spots.len() { if spots[i].job { jobs.push((i, spots[i].path.clone())) } }
+    let done = std.tasks.for_n_bounded<Option<Big>>(jobs.len(), WORKERS) { k =>
+        let m = Scratch.new()
+        measure(jobs[k].1, title_leaf(jobs[k].1), dev, seen, mut m)
+    }
+    let k: u64 = 0
+    for d in move done {
+        if move d is .Some(big) { spots[jobs[k].0].big = move big }
+        k += 1
+    }
+    // A folder always stands after the one that holds it, so the sums fold from the end.
+    while spots.len() > 1 {
+        let s = try { spots.pop()? } catch { std.NotFound { .. } => break }
+        let Spot { up, big, .. } = move s
+        if big.ino != 0 { add(mut spots[up].big, move big) }
+    }
+    let last = try { spots.pop()? } catch { std.NotFound { .. } => return .None }
+    let Spot { big, .. } = move last
+    .Some(big)
+}
+
+fn title_leaf(path: str) -> str {
+    let p = path.split("/")
+    p[p.len() - 1].clone()
+}

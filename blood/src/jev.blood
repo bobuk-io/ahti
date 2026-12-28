@@ -1,0 +1,106 @@
+/// Jev (typesafe.ai) names the folders the rules do not know. It gets the name of a folder, the name
+/// of the one that holds it and up to twelve names inside. Never a full path, a file's content, or
+/// anything from Documents, Desktop, Downloads, Movies, Music and Pictures.
+namespace ahti
+
+@derive(std.Json) struct Folder { name: str, inside_of: str, contains: Vec<str> }
+@derive(std.Json) struct Evidence { folders: Vec<Folder> }
+@derive(std.Json) struct Question { @std.Json(rename: "type") kind: str, instructions: str, criteria: Map<str, str> }
+@derive(std.Json) struct Ask { model: str, state: Evidence, questions: Map<str, Question> }
+
+/// Below this probability the answer is not taken and the thing stays unknown.
+const SURE: f64 = 0.7
+pub const BATCH: u64 = 40
+
+pub fn wanted(it: Item) -> bool { it.care == .Unknown && !it.jev }
+
+/// ~/Library/Application Support/Foo/Bar gives "Foo"; the home folder gives "home".
+fn holder(path: str, root: str) -> str {
+    let p = path.split("/")
+    if p.len() == root.split("/").len() + 1 { "home" } else { p[p.len() - 2].clone() }
+}
+
+pub fn request(items: [Item], root: str) -> str needs { std.sys.Fs } {
+    let folders: Vec<Folder> = []
+    let questions = Map.new<str, Question>()
+    for i in 0..items.len {
+        let names: Vec<str> = []
+        for e in try { std.sys.Fs.list(items[i].path)? } catch { std.sys.IoError { .. } => [] } {
+            if names.len() < 12 && e.name != ".DS_Store" { names.push(e.name.clone()) }
+        }
+        folders.push(Folder { name: title_leaf(items[i].path), inside_of: holder(items[i].path, root), contains: names })
+        let kinds = Map.new<str, str>()
+        kinds.insert("cache", "Temporary or cached copies. The program creates them again by itself, nothing is lost.")
+        kinds.insert("download", "Downloaded components: SDKs, toolchains, language models, game files, updates, emulator images. They can be downloaded again.")
+        kinds.insert("app_data", "Data the person made or set up in the program: settings, saves, projects, databases, history, local documents.")
+        kinds.insert("mixed", "Both recreatable files and the person's own data in one folder.")
+        kinds.insert("unclear", "The names do not say what this is.")
+        questions.insert("f$i", Question { kind: "choice", instructions: "`folders[$i]` is a folder on a Mac. What would be lost if it were deleted?", criteria: kinds })
+    }
+    std.json.encode(Ask { model: "jev-latest", state: Evidence { folders }, questions })
+}
+
+/// Writes the answers into `items`. Returns how many were named.
+pub fn apply(reply: str, mut items: Vec<Item>) -> u64 fails { std.json.Bad } {
+    let answers = std.json.Cursor.new(std.bytes.of_str(reply).view_of()).field("answers")?
+    let named: u64 = 0
+    for i in 0..items.len() {
+        if answers.get_field("f$i")? is .Some(a) {
+            let choice = a.field("choice")?.as_str()?
+            let p = a.field("probabilities")?.field(choice)?.as_f64()?
+            // Doubt counts as the person's own data: "mixed" and "app_data" are added up.
+            let odds = a.field("probabilities")?
+            let mine = odds.f64_or("app_data", 0.0)? + odds.f64_or("mixed", 0.0)?
+            let (care, what, after) = if choice == "cache" && p >= SURE { (Care.Regen, "Похоже на кэш", "Так считает Jev. Скорее всего, создастся заново.") }
+                else if choice == "download" && p >= SURE { (Care.Regen, "Похоже на скачанное", "Так считает Jev. Скорее всего, скачается снова.") }
+                else if mine >= SURE { (Care.Own, "Похоже на личные данные", "Так считает Jev. Внутри могут быть настройки, сохранения или проекты.") }
+                else { continue }
+            items[i].care = care
+            items[i].what = what
+            items[i].after = after
+            items[i].jev = true
+            items[i].sym = if care == .Own { "person.crop.square" } else { "arrow.clockwise" }
+            named += 1
+        }
+    }
+    named
+}
+
+/// The key: `TYPESAFE_API_KEY`, or the Keychain item of the app.
+fn api_key() -> str needs { std.sys.Env, std.sys.Process } {
+    if std.sys.Env.var_non_empty("TYPESAFE_API_KEY") is .Some(k) { return k }
+    try { run("/usr/bin/security", ["find-generic-password", "-s", "io.bobuk.ahti", "-a", "typesafe", "-w"], 30)?.stdout.trim() } catch { std.sys.IoError { .. } => "" }
+}
+
+/// Returns the items with the new kinds, or a sentence for the person.
+pub fn ask(move plan: Plan) -> Result<Plan, str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let key = api_key()
+    if key.is_empty() { return .Err("Нет ключа Jev. Добавьте TYPESAFE_API_KEY.") }
+    let root = home()
+    let url = std.sys.Env.var_non_empty("AHTI_JEV_URL") ?? "https://api.typesafe.ai/v1/systemone"
+    let out: Vec<Item> = []
+    let at: u64 = 0
+    while at < plan.items.len() {
+        let end = if at + BATCH < plan.items.len() { at + BATCH } else { plan.items.len() }
+        let part = plan.items.slice(at, end)
+        at = end
+        try {
+            let cmd = std.sys.command("/usr/bin/curl")
+            for a in ["-sS", "--fail", "--max-time", "30", "--retry", "2", "-K", "-", url.clone()] { std.sys.arg(mut cmd, a) }
+            let body = request(part.view_of(), root)
+            let conf = "header = \"Authorization: Bearer $key\"\nheader = \"Content-Type: application/json\"\ndata-binary = ${std.json.encode(body)}\n"
+            // The key and the body go through stdin, so neither shows in the list of processes.
+            let kid = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+            let sent = try { kid.write_all(std.bytes.of_str(conf).view_of())?; true } catch { std.sys.IoError { .. } => false }
+            kid.close_stdin()
+            let r = std.sys.IoChild.close(move kid)?
+            if !sent || !(r.status is std.sys.Exit.Code { code: 0u8 }) { return .Err("Jev не ответил. Попробуйте позже.") }
+            let _ = apply(r.stdout, mut part)?
+        } catch {
+            std.sys.IoError { .. } => return .Err("Jev не ответил. Попробуйте позже.")
+            std.json.Bad { .. } => return .Err("Jev ответил непонятно.")
+        }
+        for it in part { out.push(it.clone()) }
+    }
+    .Ok(Plan { items: out })
+}

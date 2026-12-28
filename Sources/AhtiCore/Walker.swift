@@ -1,0 +1,278 @@
+import Foundation
+import os
+
+/// Decimal, as Finder counts. Smaller things are added up by the scan but not kept.
+public let smallest: UInt64 = 200_000_000
+
+/// A measured file or folder and the parts of it that were worth keeping.
+public final class Big: @unchecked Sendable {
+    public let name: String
+    public var bytes: UInt64 = 0
+    /// What its removal would free, and what it holds together with files elsewhere.
+    public var ties = Ties()
+    /// Latest change of any file inside, seconds since 1970.
+    public var newest: Int = 0
+    public var dir = true
+    /// A link that goes together with what it names; the walk itself never keeps links.
+    var link = false
+    public var marks: Marks = []
+    public var dev: Int32 = 0
+    public var ino: UInt64 = 0
+    public var kids: [Big] = []
+    init(_ name: String) { self.name = name }
+    subscript(_ kid: String) -> Big? { kids.first { $0.name == kid } }
+    /// Everything exactly `depth` folders below, with its path from here.
+    func below(_ depth: Int, _ rel: String = "") -> [(rel: String, big: Big)] {
+        kids.flatMap { k in let path = rel.isEmpty ? k.name : "\(rel)/\(k.name)"; return depth == 1 ? [(path, k)] : k.below(depth - 1, path) }
+    }
+}
+
+/// What a walk has seen so far; also stops it.
+public final class Tally: Sendable {
+    public struct Count: Sendable { public var files = 0, bytes: UInt64 = 0, closed = 0; public init() {} }
+    private struct State { var count = Count(); var stop = false; var links: Set<UInt64> = [] }
+    private let state = OSAllocatedUnfairLock(initialState: State())
+    public init() {}
+    public var count: Count { state.withLock { $0.count } }
+    public var stopped: Bool { state.withLock { $0.stop } }
+    public func stop() { state.withLock { $0.stop = true } }
+    func add(files: Int, bytes: UInt64) { state.withLock { $0.count.files += files; $0.count.bytes += bytes } }
+    func addClosed() { state.withLock { $0.count.closed += 1 } }
+    /// A file with several names takes its space once.
+    func firstName(of ino: UInt64) -> Bool { state.withLock { $0.links.insert(ino).inserted } }
+}
+
+/// A parallel walk by `getattrlistbulk`. Reads names, sizes and dates; never opens a file, never
+/// follows a link, never leaves the disk, never makes iCloud download anything.
+public struct Walker: Sendable {
+    /// `.big(n)` keeps every part of at least n bytes at any depth; `.depth(n)` keeps everything that
+    /// lies up to n folders deep, whatever its size.
+    public enum Keep: Sendable { case big(UInt64), depth(Int); public static let children = Keep.depth(1) }
+
+    let progress: Tally
+    let keep: Keep
+    /// Asking what a file shares with its clones makes the walk two to four times slower: APFS looks
+    /// it up file by file. Without it a clone counts as if its space were its own.
+    let ties: Bool
+    public init(progress: Tally, keep: Keep, ties: Bool = true) { self.progress = progress; self.keep = keep; self.ties = ties }
+
+    /// Measured on 26 000 files: 4 threads take 0.16 s, 16 take 1.3 s waiting for each other in APFS.
+    static let workers = 4
+    /// The first levels are listed at once, everything below them is one job per folder.
+    static let fan = 3
+
+    final class Scratch { let bytes = UnsafeMutableRawBufferPointer.allocate(byteCount: 256 * 1024, alignment: 8); deinit { bytes.deallocate() } }
+
+    /// `at` is the depth of the folder that holds the thing.
+    private func kept(_ bytes: UInt64, at depth: Int) -> Bool {
+        switch keep { case .big(let n): bytes >= n; case .depth(let n): depth < n }
+    }
+
+    private func add(_ kid: Big, to up: Big, at depth: Int) {
+        up.bytes += kid.bytes
+        up.ties.merge(kid.ties)
+        up.newest = max(up.newest, kid.newest)
+        if kept(kid.bytes, at: depth) { up.kids.append(kid) } else { kid.ties = Ties() }
+    }
+
+    /// One folder: its own files added up, its subfolders by name.
+    private func list(_ path: String, _ name: String, dev: Int32, at depth: Int, _ scratch: Scratch) -> (Big, [String])? {
+        let fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else {
+            if errno == EACCES || errno == EPERM { progress.addClosed() }
+            return nil
+        }
+        defer { close(fd) }
+        var st = stat()
+        guard fstat(fd, &st) == 0, dev == 0 || st.st_dev == dev else { return nil }
+        let big = Big(name)
+        big.dev = st.st_dev
+        big.ino = st.st_ino
+        var dirs: [String] = []
+        var files = 0
+
+        var want = Entry.wanted(ties: ties, bulk: true)
+        let extended = ties ? Entry.extended : 0
+        while true {
+            let n = getattrlistbulk(fd, &want, scratch.bytes.baseAddress!, scratch.bytes.count, extended)
+            if n < 0 {
+                if errno == EINTR { continue }
+                if errno == EACCES || errno == EPERM { progress.addClosed() }
+                break
+            }
+            if n == 0 { break }
+            var entry = UnsafeRawPointer(scratch.bytes.baseAddress!)
+            for _ in 0..<n {
+                defer { entry += Int(entry.loadUnaligned(as: UInt32.self)) }
+                guard let e = Entry(entry) else { continue }
+                big.marks.formUnion(.of(e.name))
+                if e.kind == 2 {
+                    if !e.name.isEmpty { dirs.append(e.name) }
+                    continue
+                }
+                let own = ties ? e.own(in: fd) : e.disk
+                func tie(_ b: Big) { b.ties.add(disk: e.disk, own: own, cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links) }
+                let disk = e.links > 1 && !progress.firstName(of: e.ino) ? 0 : e.disk
+                let label = e.name
+                files += 1
+                let newest = e.kind == 1 && label != ".DS_Store" ? max(0, e.time) : 0
+                big.bytes += disk
+                tie(big)
+                big.newest = max(big.newest, newest)
+                guard e.kind == 1, !label.isEmpty, kept(disk, at: depth) else { continue }
+                let kid = Big(label)
+                kid.bytes = disk
+                tie(kid)
+                kid.dir = false
+                kid.newest = newest
+                kid.dev = st.st_dev
+                kid.ino = e.ino
+                big.kids.append(kid)
+            }
+        }
+        progress.add(files: files, bytes: big.bytes)
+        return (big, dirs)
+    }
+
+    private func measure(_ path: String, _ name: String, dev: Int32, at depth: Int, _ scratch: Scratch) -> Big? {
+        if progress.stopped { return nil }
+        guard let (big, dirs) = list(path, name, dev: dev, at: depth, scratch) else { return nil }
+        for d in dirs { if let kid = measure("\(path)/\(d)", d, dev: dev, at: depth + 1, scratch) { add(kid, to: big, at: depth) } }
+        return big
+    }
+
+    /// Measures `root`; blocks, so call it off the main thread. `skip` cuts whole branches near the
+    /// top by their path below `root`. Nil when the folder cannot be read or the walk was stopped.
+    public func survey(_ root: String, skip: (String) -> Bool = { _ in false }) -> Big? {
+        Self.keepCloudFilesAway()
+        let scratch = Scratch()
+        guard let (first, firstDirs) = list(root, (root as NSString).lastPathComponent, dev: 0, at: 0, scratch) else { return nil }
+        struct Spot { let up: Int, path: String, depth: Int; var big: Big? }
+        var spots = [Spot(up: 0, path: root, depth: 0, big: first)]
+        var jobs: [Int] = []
+        var todo: [(rel: String, name: String, up: Int, depth: Int)] = firstDirs.map { ($0, $0, 0, 1) }
+        var at = 0
+        while at < todo.count, !progress.stopped {
+            let (rel, name, up, depth) = todo[at]
+            at += 1
+            if skip(rel) { continue }
+            let path = "\(root)/\(rel)"
+            if depth >= Self.fan {
+                jobs.append(spots.count)
+                spots.append(Spot(up: up, path: path, depth: depth, big: nil))
+            } else if let (big, dirs) = list(path, name, dev: first.dev, at: depth, scratch) {
+                let me = spots.count
+                spots.append(Spot(up: up, path: path, depth: depth, big: big))
+                todo += dirs.map { ("\(rel)/\($0)", $0, me, depth + 1) }
+            }
+        }
+        let work = jobs.map { (path: spots[$0].path, depth: spots[$0].depth) }
+        let next = OSAllocatedUnfairLock(initialState: 0)
+        let done = OSAllocatedUnfairLock(initialState: [Int: Big]())
+        let group = DispatchGroup()
+        let quality = Thread.current.qualityOfService == .utility ? QualityOfService.utility : .userInitiated
+        for _ in 0..<min(Self.workers, work.count) {
+            group.enter()
+            let thread = Thread {
+                Self.keepCloudFilesAway()
+                let scratch = Scratch()
+                while true {
+                    let k = next.withLock { n in defer { n += 1 }; return n }
+                    guard k < work.count else { break }
+                    if let big = measure(work[k].path, (work[k].path as NSString).lastPathComponent, dev: first.dev, at: work[k].depth, scratch) { done.withLock { $0[k] = big } }
+                }
+                group.leave()
+            }
+            // Deep trees recurse deep; the default half a megabyte is not enough.
+            thread.stackSize = 16 << 20
+            thread.qualityOfService = quality
+            thread.start()
+        }
+        group.wait()
+        if progress.stopped { return nil }
+        for (k, big) in done.withLock({ $0 }) { spots[jobs[k]].big = big }
+        // A folder always stands after the one that holds it, so the sums fold from the end.
+        for i in stride(from: spots.count - 1, to: 0, by: -1) {
+            if let big = spots[i].big { add(big, to: spots[spots[i].up].big!, at: spots[i].depth - 1) }
+        }
+        return first
+    }
+
+    /// What the removal of one file or folder gives back. Blocks. Nil when it cannot be read or the
+    /// walk was stopped.
+    public static func ties(of path: String, progress: Tally) -> Ties? {
+        var st = stat()
+        guard lstat(path, &st) == 0 else { return nil }
+        if st.st_mode & S_IFMT == S_IFDIR { return Walker(progress: progress, keep: .depth(0)).survey(path)?.ties }
+        keepCloudFilesAway()
+        let scratch = Scratch()
+        var want = Entry.wanted(ties: true, bulk: false)
+        guard getattrlistat(AT_FDCWD, path, &want, scratch.bytes.baseAddress!, scratch.bytes.count, UInt(Entry.extended | 1)) == 0, let e = Entry(UnsafeRawPointer(scratch.bytes.baseAddress!)) else { return nil }
+        var out = Ties()
+        out.add(disk: e.disk, own: e.own(in: AT_FDCWD, path), cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links)
+        return out
+    }
+
+    /// Listing a folder that lives only in iCloud must not download it. For this thread only.
+    private static func keepCloudFilesAway() { _ = setiopolicy_np(3, 1, 1) }
+}
+
+/// What the system says about one file, in the order in which it packs the answer.
+private struct Entry {
+    var name = "", kind: UInt32 = 0, time = 0, ino: UInt64 = 0, links: UInt32 = 1, disk: UInt64 = 0
+    var cloneID: UInt64 = 0, flags: UInt64 = 0, clones: UInt32 = 1
+
+    private static let returned: UInt32 = 0x8000_0000, failed: UInt32 = 0x2000_0000
+    private static let cName: UInt32 = 0x1, cType: UInt32 = 0x8, cTime: UInt32 = 0x400, cID: UInt32 = 0x0200_0000
+    private static let fLinks: UInt32 = 0x1, fDisk: UInt32 = 0x4
+    private static let xClone: UInt32 = 0x100, xFlags: UInt32 = 0x200, xClones: UInt32 = 0x1000
+    static let extended: UInt64 = 0x20
+
+    static func wanted(ties: Bool, bulk: Bool) -> attrlist {
+        var want = attrlist()
+        want.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        want.commonattr = returned | (bulk ? failed : 0) | cName | cType | cTime | cID
+        want.fileattr = fLinks | fDisk
+        want.forkattr = ties ? xClone | xFlags | xClones : 0
+        return want
+    }
+
+    init?(_ entry: UnsafeRawPointer) {
+        let common = entry.loadUnaligned(fromByteOffset: 4, as: UInt32.self)
+        let file = entry.loadUnaligned(fromByteOffset: 16, as: UInt32.self)
+        let more = entry.loadUnaligned(fromByteOffset: 20, as: UInt32.self)
+        var at = entry + 24
+        func take<T>(_: T.Type) -> T { defer { at += MemoryLayout<T>.size }; return at.loadUnaligned(as: T.self) }
+        if common & Self.failed != 0, take(UInt32.self) != 0 { return nil }
+        guard common & Self.cName != 0 else { return nil }
+        let ref = at
+        let offset = Int(take(Int32.self))
+        _ = take(UInt32.self)
+        // A name that is not UTF-8 cannot be shown or passed on, so it is only counted.
+        name = String(validatingCString: (ref + offset).assumingMemoryBound(to: CChar.self)) ?? ""
+        if common & Self.cType != 0 { kind = take(UInt32.self) }
+        if common & Self.cTime != 0 { time = take(timespec.self).tv_sec }
+        if common & Self.cID != 0 { ino = take(UInt64.self) }
+        if file & Self.fLinks != 0 { links = take(UInt32.self) }
+        if file & Self.fDisk != 0 { disk = UInt64(bitPattern: take(Int64.self)) }
+        if more & Self.xClone != 0 { cloneID = take(UInt64.self) }
+        if more & Self.xFlags != 0 { flags = take(UInt64.self) }
+        if more & Self.xClones != 0 { clones = take(UInt32.self) }
+    }
+
+    /// Bytes that no clone holds. Bit 0: may share blocks. Bit 6: shares all of them. Without either
+    /// the size is its own, even when a snapshot of Time Machine still holds the blocks for a day.
+    func own(in folder: Int32, _ path: String? = nil) -> UInt64 {
+        if flags & 0x41 == 0 { return disk }
+        return flags & 0x40 != 0 && clones > 1 ? 0 : min(disk, Self.privateSize(folder, path ?? name))
+    }
+
+    private static func privateSize(_ folder: Int32, _ name: String) -> UInt64 {
+        var want = attrlist()
+        want.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        want.forkattr = 0x8
+        var got = (UInt32(0), UInt32(0), UInt32(0), UInt32(0))
+        guard getattrlistat(folder, name, &want, &got, 16, 0x21) == 0, got.0 >= 12 else { return 0 }
+        return UInt64(got.1) | UInt64(got.2) << 32
+    }
+}
