@@ -1,7 +1,7 @@
-# spruce for Ahti: main lives on GitHub and `spruce merge` pushes it there. Ahti is not in CM.
-main = "remote"
+# spruce for CM: main is the clone's local base branch; only journal metadata
+# leaves the clone.
+main = "local"
 
-# Only which steps there were and when; prompts, replies and tool output stay in this clone.
 [journal]
 push = "metadata"
 

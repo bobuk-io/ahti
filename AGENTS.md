@@ -37,9 +37,8 @@
   `BOBUKKIT_PREVIEW_DIR=<dir> swift test --filter Preview` draws the windows on invented things.
 - Design: `docs/design.md`.
 - Version control is spruce (`.spruce/config.toml`), not plain git: one branch is one task, `spruce commit`
-  has no message, `spruce desc` sets the message on main, `spruce finish` hands the task over. A person lands
-  it with `spruce merge`, which pushes main to `bobuk-io/ahti`. Never use `git commit`, `git push` or
-  `git rebase` here.
+  has no message, `spruce desc` sets the message on main. `main` is local; the Merge train of CM moves it
+  and pushes it to `bobuk-io/ahti`. Never use `git commit`, `git push` or `git rebase` here.
 - Plans and decisions the person should read go to a folio file: `folio new`, then `folio open`. It lands
   in `.folio/`, which git ignores; what was decided goes to lorebook with `lb add`.
 - Releases use the shared kit (`Scripts/release/README.md`), like every bobuk-io app. Never run
