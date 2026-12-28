@@ -55,8 +55,8 @@ public struct Scale: Sendable, Equatable {
 
     /// The oldest first, then every younger one that has room. Closer up, months and days join in.
     public func ageLines(_ lens: Lens = .whole) -> [(days: Int, name: String)] {
-        let named = [(1, "день"), (3, "3 дня"), (7, "неделя"), (14, "2 недели"), (30, "месяц"), (91, "3 месяца"), (183, "полгода"), (365, "год"),
-                     (730, "2 года"), (1096, "3 года"), (1826, "5 лет")]
+        let named = [(1, L("day")), (3, L("3 days")), (7, L("week")), (14, L("2 weeks")), (30, L("month")), (91, L("3 months")), (183, L("6 months")), (365, L("year")),
+                     (730, L("2 years")), (1096, L("3 years")), (1826, L("5 years"))]
         var sets = [Array(named.reversed())]
         if lens.isClose {
             sets.append((1...72).reversed().map { m in let d = Int((Double(m) * 30.4).rounded()); return (d, Words.span(d)) })

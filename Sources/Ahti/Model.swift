@@ -239,7 +239,7 @@ struct Level {
         for it in all {
             guard let risks = reports[it.id]?.risks(beside: paths), !risks.isEmpty else { continue }
             out.ids.insert(it.id)
-            out.lines.append("«\(it.name)»: \(risks.joined(separator: "; "))")
+            out.lines.append("\(L("“\(it.name)”")): \(risks.joined(separator: "; "))")
         }
         return out.ids.isEmpty ? nil : out
     }
@@ -258,7 +258,7 @@ struct Level {
         for i in report.states.indices where report.states[i].canAsk { report.states[i] = await git.ask(report.states[i]) }
         reports[it.id] = report
         busy = nil
-        note = "«\(it.name)». \(report.text(beside: beside(it)))."
+        note = "\(L("“\(it.name)”")). \(report.text(beside: beside(it)))."
     }
 
     /// The person's answer to the warning.
@@ -285,7 +285,7 @@ struct Level {
         note = nil
         let places = places
         guard let got = await read(.look(it.name), { look(inside: it, places, progress: $0) }) else {
-            if !progress.stopped { note = "Не удалось открыть «\(it.name)»." }
+            if !progress.stopped { note = L("“\(it.name)” could not be opened.") }
             return
         }
         levels.append(level(it, got))
@@ -339,7 +339,7 @@ struct Level {
         guard canSweep else { return }
         warning = nil
         if level.tool != nil { asksTool = true; return }
-        if let app = level.closes, mac.runs(app.ids) { note = "Сначала закройте \(app.name)."; return }
+        if let app = level.closes, mac.runs(app.ids) { note = L("Close \(app.name) first."); return }
         let items = level.marked, remover = remover
         note = nil
         if !sure, let found = await lookAgain(items) { warning = found; return }
@@ -364,7 +364,7 @@ struct Level {
         if !moved.isEmpty { swept.append(moved) }
         let gone = moved
         let frees = Words.frees(await offMain { Item.frees(gone.map(\.item)) }), bytes = Words.size(moved.reduce(0) { $0 + $1.item.bytes })
-        note = [moved.isEmpty ? nil : "В Корзине \(bytes). Когда вы её очистите, освободится \(frees).", forgotten(moved.map(\.item)), Self.say(refused, "Не убрано")].compactMap { $0 }.joined(separator: " ")
+        note = [moved.isEmpty ? nil : L("\(bytes) in the Trash. Emptying it frees \(frees)."), forgotten(moved.map(\.item)), Self.say(refused, L("Not removed"))].compactMap { $0 }.joined(separator: " ")
         work = nil
         busy = nil
     }
@@ -373,7 +373,7 @@ struct Level {
     private func forgotten(_ gone: [Item]) -> String? {
         let mains = Set(gone.flatMap { reports[$0.id]?.states ?? [] }.compactMap(\.main)).filter { m in !gone.contains { m == $0.path || m.hasPrefix($0.path + "/") } }
         guard !mains.isEmpty else { return nil }
-        return "После этого выполните git worktree prune в \(mains.sorted().map { "«\(($0 as NSString).lastPathComponent)»" }.joined(separator: ", "))."
+        return L("Then run git worktree prune in \(mains.sorted().map { L("“\(($0 as NSString).lastPathComponent)”") }.joined(separator: ", ")).")
     }
 
     func undo() async {
@@ -393,7 +393,7 @@ struct Level {
             if work?.stopping == true { break }
         }
         if !left.isEmpty { swept.append(left) }
-        note = Self.say(refused, "Не вернулось") ?? (left.isEmpty ? "Всё на месте." : "В Корзине осталось: \(left.count).")
+        note = Self.say(refused, L("Not put back")) ?? (left.isEmpty ? L("Everything is back.") : L("Still in the Trash: \(left.count)."))
         work = nil
         busy = nil
     }
@@ -402,7 +402,7 @@ struct Level {
     func cleanByTool() async {
         guard canSweep, let tool = level.tool, let folder = level.folder else { return }
         let places = places
-        guard let program = tool.find(places, folder: folder.path) else { note = "Программа \(tool.name) не найдена."; return }
+        guard let program = tool.find(places, folder: folder.path) else { note = L("The program \(tool.name) was not found."); return }
         note = nil
         busy = .tool
         let marked = level.marked, orders = marked.compactMap(\.order), remover = remover
@@ -410,7 +410,7 @@ struct Level {
         busy = nil
         let got = await read(.look(folder.name), { look(inside: folder, places, progress: $0) })
         // Stopped or unreadable: say nothing about what has gone.
-        guard let now = got else { note = failure ?? "Не удалось проверить, что осталось. Проверьте диск ещё раз."; return }
+        guard let now = got else { note = failure ?? L("What is left could not be checked. Read the disk again."); return }
         // Believe the disk, not the answer.
         let left = marked.filter { it in now.tool == tool && now.items.contains { $0.id == it.id } }
         let gone = marked.filter { it in !left.contains { $0.id == it.id } }
@@ -424,9 +424,9 @@ struct Level {
             for i in levels[n].items.indices where levels[n].items[i].id == folder.id { levels[n].items[i].bytes = now.bytes; levels[n].items[i].share(now.ties) }
         }
         var said: [String] = []
-        if !gone.isEmpty { said.append("Удалено: \(gone.count). Освободилось \(frees).") }
+        if !gone.isEmpty { said.append(L("Deleted: \(gone.count). Freed \(frees).")) }
         if let failure { said.append(failure.hasSuffix(".") ? failure : failure + ".") }
-        else if let first = left.first { said.append("\(tool.name) не убрал: \(first.name)" + (left.count > 1 ? ", и ещё \(left.count - 1)." : ".")) }
+        else if let first = left.first { said.append(L("\(tool.name) did not remove: \(first.name)") + (left.count > 1 ? L(", and \(left.count - 1) more.") : ".")) }
         note = said.joined(separator: " ")
         free = places.free
     }
@@ -441,8 +441,8 @@ struct Level {
             let byID = Dictionary(got.map { ($0.id, $0) }) { a, _ in a }
             level.items = level.items.map { byID[$0.id] ?? $0 }
             let named = got.filter(\.jev).count
-            note = named == 0 ? "Jev не узнал эти папки." : "Jev узнал \(named) из \(got.count). Сами они не отмечены."
-        } catch { note = (error as? Jev.Failure)?.text ?? "Jev не ответил. Попробуйте позже." }
+            note = named == 0 ? L("Jev does not know these folders.") : L("Jev knows \(named) of \(got.count). They are not marked by themselves.")
+        } catch { note = (error as? Jev.Failure)?.text ?? L("Jev did not answer. Try again later.") }
         busy = nil
     }
 
@@ -504,9 +504,9 @@ struct Level {
         unsaved = got.filter { !gitRisks($0).isEmpty }.map(\.name)
         askGit()
         let size = Words.size(got.reduce(0) { $0 + $1.bytes })
-        note = [got.isEmpty ? nil : "В список добавлено: \(got.count), \(size).", personal.isEmpty ? nil : "Среди отмеченного личное: \(personal.joined(separator: ", ")).",
-                unsaved.isEmpty ? nil : "Не всё сохранено в git: \(unsaved.joined(separator: ", ")).",
-                missed.isEmpty ? nil : "Не добавлено: \(missed.joined(separator: ", "))."].compactMap { $0 }.joined(separator: " ")
+        note = [got.isEmpty ? nil : L("Added to the list: \(got.count), \(size)."), personal.isEmpty ? nil : L("Personal among the marked: \(personal.joined(separator: ", "))."),
+                unsaved.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.joined(separator: ", "))."),
+                missed.isEmpty ? nil : L("Not added: \(missed.joined(separator: ", ")).")].compactMap { $0 }.joined(separator: " ")
     }
 
     /// One thing more on the first map. What lies in it gives way, so that nothing counts twice; a
@@ -589,7 +589,7 @@ struct Level {
 
     private static func say(_ list: [Refused], _ what: String) -> String? {
         guard let first = list.first else { return nil }
-        return "\(what): \(first.item.name). \(first.why)\(list.count > 1 ? ", и ещё \(list.count - 1)" : "")."
+        return "\(what): \(first.item.name). \(first.why)\(list.count > 1 ? L(", and \(list.count - 1) more") : "")."
     }
 
     // MARK: Mac

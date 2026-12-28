@@ -24,7 +24,7 @@ extension Home {
         ("Library/Caches/Yarn/v6", ["npm-@babel-core-7.0.0-abc-integrity/a", "npm-left-pad-1.3.0-abc/a"], ["@babel-core", "left-pad"]),
         (".yarn/berry/cache", ["@babel-core-npm-7.0.0-abc-10.zip", "left-pad-npm-1.3.0-abc-10.zip"], ["@babel-core", "left-pad"]),
         (".pub-cache", ["hosted/pub.dev/http-1.2.0/a", "hosted/pub.dev/http-1.3.0/a"], ["http"]),
-        ("Library/Caches/org.swift.swiftpm", ["repositories/swift-argument-parser-54a11a8d/a", "manifests/manifest.db", "artifacts/x"], ["swift-argument-parser", "Скачанные библиотеки"]),
+        ("Library/Caches/org.swift.swiftpm", ["repositories/swift-argument-parser-54a11a8d/a", "manifests/manifest.db", "artifacts/x"], ["swift-argument-parser", "Downloaded libraries"]),
         ("Library/Developer/Xcode/DerivedData", ["Blog-aohkrqyrpgdjvadvirhdwlbhvyfj/a", "ModuleCache.noindex/a"], ["Blog", "ModuleCache.noindex"]),
         ("Library/Developer/Xcode/Archives", ["2025-01-02/Blog 1.xcarchive/a"], ["Blog 1"]),
         ("Library/Caches/ms-playwright", ["chromium-1200/a", "chromium_headless_shell-1200/a"], ["Chromium 1200", "Chromium Headless Shell 1200"]),
@@ -32,11 +32,11 @@ extension Home {
         (".nvm/versions/node", ["v20.1.0/a", "v22.0.0/a"], ["Node.js v20.1.0", "Node.js v22.0.0"]),
         (".sdkman/candidates", ["java/21.0.2-tem/a", "gradle/8.5/a"], ["java 21.0.2-tem", "gradle 8.5"]),
         (".gradle/wrapper/dists", ["gradle-8.5-bin/x/a"], ["Gradle 8.5"]),
-        (".gradle/caches", ["8.5/a", "modules-2/a"], ["Кэш Gradle 8.5", "Библиотеки проектов"]),
-        ("miniconda3", ["envs/ml/a", "pkgs/numpy/a", "bin/python"], ["ml", "Скачанные пакеты"]),
+        (".gradle/caches", ["8.5/a", "modules-2/a"], ["Gradle cache 8.5", "Libraries of projects"]),
+        ("miniconda3", ["envs/ml/a", "pkgs/numpy/a", "bin/python"], ["ml", "Downloaded packages"]),
         (".lmstudio/models", ["org/llama/a.gguf"], ["org/llama"]),
         (".vagrant.d/boxes", ["hashicorp-VAGRANTSLASH-bionic64/1/a"], ["hashicorp/bionic64"]),
-        ("Library/Application Support/minecraft", ["saves/Дом/level.dat", "assets/a", "options.txt"], ["Дом", "Звуки и текстуры"]),
+        ("Library/Application Support/minecraft", ["saves/Дом/level.dat", "assets/a", "options.txt"], ["Дом", "Sounds and textures"]),
         ("site/node_modules", ["react/a", "@types/node/a", ".bin/x"], ["react", "@types/node", ".bin"]),
         ("mono/node_modules", [".pnpm/react@19.0.0/a", ".pnpm/@types+node@20.0.0/a", ".pnpm/node_modules/x"], ["react", "@types/node"]),
     ] as [(String, [String], [String])])
@@ -56,8 +56,8 @@ extension Home {
         for f in ["Cargo.toml", "target/CACHEDIR.TAG", "target/debug/deps/a", "target/debug/build/a", "target/debug/incremental/a", "target/debug/.cargo-lock", "target/release/deps/a",
                   "target/aarch64-apple-ios/debug/deps/a", "target/doc/a"] { try h.file("crate/\(f)") }
         let got = try h.inside("crate/target")
-        #expect(Set(got.items.map(\.name)) == ["Отладочная сборка", "Отладочная сборка, ускоритель", "Сборка для выпуска", "Отладочная сборка для aarch64-apple-ios", "Документация"])
-        let r = h.remover.sweep([try #require(got.items.first { $0.name == "Отладочная сборка" })])
+        #expect(Set(got.items.map(\.name)) == ["Debug build", "Debug build, incremental", "Release build", "Debug build for aarch64-apple-ios", "Documentation"])
+        let r = h.remover.sweep([try #require(got.items.first { $0.name == "Debug build" })])
         #expect(r.moved.count == 1 && !h.exists("crate/target/debug/deps") && h.exists("crate/target/debug/incremental/a") && h.exists("crate/target/debug/.cargo-lock"))
         #expect(h.remover.restore(r.moved).back.count == 1 && h.exists("crate/target/debug/deps/a") && h.exists("crate/target/debug/build/a"))
         // A folder that is only called so is an ordinary folder.
@@ -68,7 +68,7 @@ extension Home {
     @Test func aSwiftBuildIsShownByPart() throws {
         let h = try Home()
         for f in ["Package.swift", ".build/arm64-apple-macosx/debug/a", ".build/arm64-apple-macosx/release/a", ".build/checkouts/x/a", ".build/repositories/x/a", ".build/build.db"] { try h.file("tool/\(f)") }
-        #expect(try h.names("tool/.build") == ["Отладочная сборка", "Сборка для выпуска", "Исходники пакетов"])
+        #expect(try h.names("tool/.build") == ["Debug build", "Release build", "Package sources"])
     }
 
     @Test func readOnlyGoModulesGoToTheTrash() throws {
@@ -95,7 +95,7 @@ extension Home {
         let h = try Home(), lib = "Movies/Film.fcpbundle"
         for f in ["Day 1/Render Files/a", "Day 1/Transcoded Media/a", "Day 1/Original Media/a", "CurrentVersion.flexolibrary"] { try h.file("\(lib)/\(f)") }
         let got = try h.inside(lib)
-        #expect(Set(got.items.map(\.name)) == ["Day 1: рендер", "Day 1: копии для монтажа"] && got.closes != nil)
+        #expect(Set(got.items.map(\.name)) == ["Day 1: render files", "Day 1: copies for editing"] && got.closes != nil)
         #expect(got.items.allSatisfy { h.remover.refuse($0) == nil })
         for part in ["Day 1/Original Media", "Day 1", "CurrentVersion.flexolibrary", "Day 1/Render Files/a"] { #expect(!Rules.mayRemove("\(lib)/\(part)")) }
     }
@@ -107,7 +107,7 @@ extension Home {
         let it = try #require(h.inside(avd).items.first)
         #expect(it.name == "Pixel 8, Android API 34" && it.care == .own && it.parts.count == 2)
         try h.file("\(avd)/Pixel_8.avd/hardware-qemu.ini.lock", 1)
-        #expect(h.remover.refuse(it) == "Эмулятор запущен, сначала закройте его")
+        #expect(h.remover.refuse(it) == "The emulator is running, close it first")
         try FileManager.default.removeItem(atPath: "\(h.places.home)/\(avd)/Pixel_8.avd/hardware-qemu.ini.lock")
         let r = h.remover.sweep([it])
         #expect(r.moved.count == 1 && !h.exists("\(avd)/Pixel_8.ini"))
@@ -204,7 +204,7 @@ extension Home {
         try package("system-images/android-34/google_apis/arm64-v8a", "system-images;android-34;google_apis;arm64-v8a")
         try package("ndk/27.0.1", "ndk;27.0.1"); try package("emulator", "emulator")
         let got = try h.inside(sdk)
-        #expect(got.tool == .androidSDK && Set(got.items.map(\.name)) == ["Android API 34, google apis, arm64-v8a", "NDK 27.0.1", "Программа эмулятора"])
+        #expect(got.tool == .androidSDK && Set(got.items.map(\.name)) == ["Android API 34, google apis, arm64-v8a", "NDK 27.0.1", "Emulator program"])
         #expect(try await said(h, .androidSDK, ["ndk;27.0.1"], in: sdk) == "--sdk_root=~/\(sdk) --uninstall ndk;27.0.1\n")
     }
 
@@ -252,7 +252,7 @@ extension Home {
         await m.sweep()
         #expect(m.asksTool)
         if ProcessInfo.processInfo.environment["AHTI_UV"] == nil { await m.cleanByTool() }
-        #expect(m.level.items.count == 1 && m.note == "uv не убрал: ruff.")
+        #expect(m.level.items.count == 1 && m.note == "uv did not remove: ruff.")
     }
 
     @MainActor @Test func aRunningProgramIsClosedFirst() async throws {
@@ -263,7 +263,7 @@ extension Home {
         await m.enter(m.level.items[0])
         m.toggle(try #require(m.level.items.first))
         await m.sweep()
-        #expect(m.note == "Сначала закройте Final Cut Pro." && h.exists("Movies/F.fcpbundle/E/Render Files/a"))
+        #expect(m.note == "Close Final Cut Pro first." && h.exists("Movies/F.fcpbundle/E/Render Files/a"))
     }
 
     /// The real programs on a prepared home folder: AHTI_REAL_HOME. Everything they own there goes.

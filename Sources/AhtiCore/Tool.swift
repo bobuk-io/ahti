@@ -12,45 +12,45 @@ public enum Tool: String, Sendable, CaseIterable {
         case .npm: "npm"
         case .ollama: "ollama"
         case .huggingFace: "hf"
-        case .simulators, .systems: "simctl из Xcode"
+        case .simulators, .systems: L("simctl from Xcode")
         case .androidSDK: "sdkmanager"
         }
     }
     public var button: String {
         switch self {
-        case .uv: "Убрать из кэша uv…"
-        case .uvTools: "Удалить программы…"
-        case .npm: "Убрать из кэша npm…"
-        case .ollama: "Удалить модели…"
-        case .huggingFace: "Убрать из кэша…"
-        case .simulators: "Удалить симуляторы…"
-        case .systems: "Удалить системы…"
-        case .androidSDK: "Удалить из Android SDK…"
+        case .uv: L("Remove from the uv Cache…")
+        case .uvTools: L("Delete Programs…")
+        case .npm: L("Remove from the npm Cache…")
+        case .ollama: L("Delete Models…")
+        case .huggingFace: L("Remove from the Cache…")
+        case .simulators: L("Delete Simulators…")
+        case .systems: L("Delete Systems…")
+        case .androidSDK: L("Delete from the Android SDK…")
         }
     }
     public func question(_ n: Int) -> String {
         switch self {
-        case .uv: "Убрать из кэша uv: \(Words.plural(n, "пакет", "пакета", "пакетов"))?"
-        case .uvTools: "Удалить \(Words.plural(n, "программу", "программы", "программ")) uv?"
-        case .npm: "Убрать из кэша npm: \(Words.plural(n, "пакет", "пакета", "пакетов"))?"
-        case .ollama: "Удалить \(Words.plural(n, "модель", "модели", "моделей")) Ollama?"
-        case .huggingFace: "Убрать из кэша Hugging Face: \(Words.plural(n, "модель", "модели", "моделей"))?"
-        case .simulators: "Удалить \(Words.plural(n, "симулятор", "симулятора", "симуляторов"))?"
-        case .systems: "Удалить \(Words.plural(n, "систему", "системы", "систем")) симуляторов?"
-        case .androidSDK: "Удалить из Android SDK: \(Words.plural(n, "часть", "части", "частей"))?"
+        case .uv: L(n, "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?")
+        case .uvTools: L(n, "Delete %@ uv tool?|Delete %@ uv tools?")
+        case .npm: L(n, "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?")
+        case .ollama: L(n, "Delete %@ Ollama model?|Delete %@ Ollama models?")
+        case .huggingFace: L(n, "Remove %@ item from the Hugging Face cache?|Remove %@ items from the Hugging Face cache?")
+        case .simulators: L(n, "Delete %@ simulator?|Delete %@ simulators?")
+        case .systems: L(n, "Delete %@ simulator system?|Delete %@ simulator systems?")
+        case .androidSDK: L(n, "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?")
         }
     }
     public var warning: String {
-        let by = "Это сделает \(name), минуя Корзину. Вернуть нельзя"
+        let by = L("\(name) does this, past the Trash. It cannot be undone")
         return switch self {
-        case .uv: "\(by), но uv скачает пакеты снова. Готовые окружения обычно не страдают."
-        case .uvTools: "\(by), но программы ставятся снова командой uv tool install."
-        case .npm: "\(by), но npm скачает пакеты снова. Проекты не пострадают."
-        case .ollama: "\(by), но модели можно скачать снова. Ollama должна быть запущена."
-        case .huggingFace: "\(by), но модели скачаются снова."
-        case .simulators: "\(by). Программы и данные внутри пропадут."
-        case .systems: "\(by), но Xcode скачает их снова. Симуляторы на этих системах перестанут запускаться."
-        case .androidSDK: "\(by), но Android Studio скачает всё снова. Эмуляторы на удалённых образах перестанут запускаться."
+        case .uv: L("\(by), but uv downloads the packages again. Ready environments usually stay as they are.")
+        case .uvTools: L("\(by), but uv tool install brings the programs back.")
+        case .npm: L("\(by), but npm downloads the packages again. Projects stay as they are.")
+        case .ollama: L("\(by), but you can download the models again. Ollama must be running.")
+        case .huggingFace: L("\(by), but the models download again.")
+        case .simulators: L("\(by). The apps and data inside are lost.")
+        case .systems: L("\(by), but Xcode downloads them again. Simulators with these systems stop working.")
+        case .androidSDK: L("\(by), but Android Studio downloads everything again. Emulators on the deleted images stop working.")
         }
     }
 
@@ -172,11 +172,11 @@ public enum Tool: String, Sendable, CaseIterable {
     private func programs(_ item: Item, _ tally: Tally, _ now: Int) -> Inside? {
         guard let big = Walker(progress: tally, keep: .depth(2)).survey(item.path) else { return nil }
         let found = big.kids.filter { names($0.name) && $0["uv-receipt.toml"] != nil }.map { k in
-            var it = thing(k.name, k.name, "\(item.path)/\(k.name)", "Программа uv", "Поставится снова через uv tool install.", "terminal", bytes: k.bytes, newest: k.newest, now: now)
+            var it = thing(k.name, k.name, "\(item.path)/\(k.name)", L("uv tool"), L("uv tool install brings it back."), "terminal", bytes: k.bytes, newest: k.newest, now: now)
             it.share(k.ties)
             return it
         }
-        return found.isEmpty ? nil : inside(big, found, rest: "Служебное")
+        return found.isEmpty ? nil : inside(big, found, rest: L("Service files"))
     }
 
     private func npm(_ item: Item, _ tally: Tally, _ now: Int) -> Inside? {
@@ -190,13 +190,13 @@ public enum Tool: String, Sendable, CaseIterable {
             if let at = e.content, let file = files[at] { packages[name]!.files[at] = file }
         }
         let found = packages.map { name, p in
-            var it = thing(name, name, item.path, "Пакет npm", "Скачается заново, когда понадобится проекту.", "shippingbox", bytes: p.files.values.reduce(0) { $0 + $1.bytes }, newest: p.newest, now: now)
+            var it = thing(name, name, item.path, L("npm package"), L("Downloads again when a project needs it."), "shippingbox", bytes: p.files.values.reduce(0) { $0 + $1.bytes }, newest: p.newest, now: now)
             it.share(p.files.values.reduce(into: Ties()) { $0.merge($1.ties) })
             it.quiet = false
             it.placed = false
             return it
         }
-        return found.isEmpty ? nil : inside(big, found, rest: "Указатель и служебное")
+        return found.isEmpty ? nil : inside(big, found, rest: L("Index and service files"))
     }
 
     /// Models of Ollama are lists of layers, and models may share a layer.
@@ -216,10 +216,10 @@ public enum Tool: String, Sendable, CaseIterable {
         if models.isEmpty { return nil }
         let uses = Dictionary(models.flatMap { $0.blobs.map { ($0.ino, UInt32(1)) } }, uniquingKeysWith: +)
         return inside(big, models.filter { names($0.name) }.map { m in
-            var it = thing(m.name, m.name, m.path, "Модель Ollama", "Скачается заново командой ollama pull.", "cpu", bytes: m.blobs.reduce(0) { $0 + $1.bytes }, newest: m.blobs.map(\.newest).max() ?? 0, now: now)
+            var it = thing(m.name, m.name, m.path, L("Ollama model"), L("ollama pull downloads it again."), "cpu", bytes: m.blobs.reduce(0) { $0 + $1.bytes }, newest: m.blobs.map(\.newest).max() ?? 0, now: now)
             it.share(m.blobs.reduce(into: Ties()) { $0.add(shared: $1.bytes, id: $1.ino, by: uses[$1.ino] ?? 1) })
             return it
-        }, rest: "Недокачанное и служебное")
+        }, rest: L("Unfinished downloads and service files"))
     }
 
     /// "models--openai--whisper-large" is "openai/whisper-large".
@@ -244,11 +244,11 @@ public enum Tool: String, Sendable, CaseIterable {
         if repos.isEmpty { return nil }
         let uses = Dictionary(repos.flatMap { $0.shared.map { ($0.ino, UInt32(1)) } }, uniquingKeysWith: +)
         return inside(big, repos.filter { names($0.order) }.map { r in
-            var it = thing(r.order, r.title, "\(item.path)/hub/\(r.big.name)", r.order.hasPrefix("model/") ? "Модель" : "Датасет", "Скачается заново с Hugging Face.", "cpu",
+            var it = thing(r.order, r.title, "\(item.path)/hub/\(r.big.name)", r.order.hasPrefix("model/") ? L("Model") : L("Dataset"), L("Downloads again from Hugging Face."), "cpu",
                            bytes: r.big.bytes + r.shared.reduce(0) { $0 + $1.bytes }, newest: max(r.big.newest, r.shared.map(\.newest).max() ?? 0), now: now)
             it.share(r.shared.reduce(into: r.big.ties) { $0.add(shared: $1.bytes, id: $1.ino, by: uses[$1.ino] ?? 1) })
             return it
-        }, rest: "Общее и служебное")
+        }, rest: L("Shared and service files"))
     }
 
     private func devices(_ item: Item, _ tally: Tally, _ now: Int) -> Inside? {
@@ -256,13 +256,13 @@ public enum Tool: String, Sendable, CaseIterable {
         let found = big.kids.compactMap { k -> Item? in
             guard names(k.name), let d = NSDictionary(contentsOfFile: "\(item.path)/\(k.name)/device.plist") else { return nil }
             let system = (d["runtime"] as? String)?.components(separatedBy: "SimRuntime.").last.map(Self.system) ?? ""
-            var it = thing(k.name, [d["name"] as? String ?? "Симулятор", system].filter { !$0.isEmpty }.joined(separator: ", "), "\(item.path)/\(k.name)",
-                           "Симулятор", "Программы и данные внутри пропадут. Новый создаётся в Xcode.", "iphone", bytes: k.bytes, newest: k.newest, now: now)
+            var it = thing(k.name, [d["name"] as? String ?? L("Simulator"), system].filter { !$0.isEmpty }.joined(separator: ", "), "\(item.path)/\(k.name)",
+                           L("Simulator"), L("The apps and data inside are lost. A new one is made in Xcode."), "iphone", bytes: k.bytes, newest: k.newest, now: now)
             it.share(k.ties)
             if let booted = d["lastBootedAt"] as? Date { it.idle = days(now, Int(booted.timeIntervalSince1970)); it.by = .opened }
             return it
         }
-        return found.isEmpty ? nil : inside(big, found, rest: "Служебное")
+        return found.isEmpty ? nil : inside(big, found, rest: L("Service files"))
     }
 
     /// "iOS-26-3" is "iOS 26.3".
@@ -277,14 +277,14 @@ public enum Tool: String, Sendable, CaseIterable {
         func walk(_ b: Big, _ path: String) {
             if b["package.xml"] != nil, let xml = try? String(contentsOfFile: "\(path)/package.xml", encoding: .utf8),
                let id = xml.firstMatch(of: /<localPackage[^>]*\spath="([^"]+)"/).map({ String($0.1) }), names(id) {
-                var it = thing(id, Self.androidPart(id), path, id.hasPrefix("system-images") ? "Образ для эмулятора" : "Часть Android SDK", "Скачается заново в Android Studio.",
+                var it = thing(id, Self.androidPart(id), path, id.hasPrefix("system-images") ? L("Emulator image") : L("Part of the Android SDK"), L("Downloads again in Android Studio."),
                                id.hasPrefix("system-images") ? "iphone.gen1" : "hammer", bytes: b.bytes, newest: b.newest, now: now)
                 it.share(b.ties)
                 found.append(it)
             } else { for k in b.kids where k.dir { walk(k, "\(path)/\(k.name)") } }
         }
         walk(big, item.path)
-        return found.isEmpty ? nil : inside(big, found, rest: "Служебное")
+        return found.isEmpty ? nil : inside(big, found, rest: L("Service files"))
     }
 
     /// "system-images;android-34;google_apis;arm64-v8a" for people.
@@ -292,11 +292,11 @@ public enum Tool: String, Sendable, CaseIterable {
         let p = id.split(separator: ";").map(String.init), api = p.count > 1 ? p[1].replacingOccurrences(of: "android-", with: "") : ""
         switch p[0] {
         case "system-images": return "Android API \(api), " + p.dropFirst(2).joined(separator: ", ").replacingOccurrences(of: "_", with: " ")
-        case "platforms": return "Платформа API \(api)"
-        case "sources": return "Исходники API \(api)"
+        case "platforms": return L("Platform API \(api)")
+        case "sources": return L("Sources API \(api)")
         case "build-tools": return "Build Tools \(api)"
         case "ndk", "ndk-bundle": return "NDK \(api)"
-        case "emulator": return "Программа эмулятора"
+        case "emulator": return L("Emulator program")
         default: return p.joined(separator: " ")
         }
     }
@@ -321,7 +321,7 @@ enum Runtimes {
     static func item(_ places: Places, now: Int) -> Item? {
         let all = list(places)
         if all.isEmpty { return nil }
-        var it = Item(name: "Системы симуляторов", path: path, what: "Системы iOS для Xcode", symbol: "iphone", after: "Откройте, чтобы выбрать лишние.", care: .regen, bytes: all.reduce(0) { $0 + ($1.sizeBytes ?? 0) })
+        var it = Item(name: L("Simulator systems"), path: path, what: L("iOS systems for Xcode"), symbol: "iphone", after: L("Open it to choose what is not needed."), care: .regen, bytes: all.reduce(0) { $0 + ($1.sizeBytes ?? 0) })
         it.quiet = true
         it.fixed = true
         it.opens = true
@@ -333,10 +333,10 @@ enum Runtimes {
     static func look(_ places: Places, now: Int) -> Inside? {
         let all = list(places)
         var out = Inside(bytes: all.reduce(0) { $0 + ($1.sizeBytes ?? 0) }, tool: .systems)
-        out.rest = "Удалить нельзя"
+        out.rest = L("Cannot be deleted")
         out.keep(all.filter { $0.deletable != false && Tool.systems.names($0.identifier) }.map { r in
-            let kind = r.runtimeIdentifier?.components(separatedBy: "SimRuntime.").last.map(Tool.system)?.split(separator: " ").first.map(String.init) ?? "Система"
-            var it = Item(name: "\(kind) \(r.version ?? r.build ?? "")", path: path, what: "Система симуляторов", symbol: "iphone", after: "Xcode скачает её снова.", care: .regen, bytes: r.sizeBytes ?? 0)
+            let kind = r.runtimeIdentifier?.components(separatedBy: "SimRuntime.").last.map(Tool.system)?.split(separator: " ").first.map(String.init) ?? L("System")
+            var it = Item(name: "\(kind) \(r.version ?? r.build ?? "")", path: path, what: L("System for simulators"), symbol: "iphone", after: L("Xcode downloads it again."), care: .regen, bytes: r.sizeBytes ?? 0)
             it.quiet = true
             it.order = r.identifier
             it.placed = false

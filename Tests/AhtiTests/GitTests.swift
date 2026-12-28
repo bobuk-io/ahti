@@ -44,17 +44,17 @@ final class Repos {
         let r = try Repos(), git = Git(places: r.places), p = r.path("p")
         try r.make("p")
         var s = await git.state(p)
-        #expect(s.risks() == ["ремоута нет, это единственная копия истории"] && s.branch == "main" && s.main == nil)
+        #expect(s.risks() == ["no remote, this is the only copy of the history"] && s.branch == "main" && s.main == nil)
         try r.push("p")
         s = await git.state(p)
-        #expect(s.risks().isEmpty && s.lost == 0 && s.text() == "Репозиторий, ветка main: всё отправлено в папку «x.git»")
+        #expect(s.risks().isEmpty && s.lost == 0 && s.text() == "Repository, branch main: all pushed to the folder “x.git”")
         // A second branch, a stash, a changed and a new file and one that git was told to forget.
         try r.git("p", "checkout", "-qb", "side"); try r.home.file("p/b.txt", 5); try r.commit("p"); try r.git("p", "checkout", "-q", "main")
         try r.home.file("p/a.txt", 11); try r.git("p", "stash", "-q")
         try r.home.file("p/a.txt", 12); try r.home.file("p/new file\nx", 1); try r.home.file("p/.gitignore", 0); try Data(".env\nout/\n".utf8).write(to: URL(fileURLWithPath: p + "/.gitignore"))
         try r.home.file("p/.env", 3); try r.home.file("p/out/x", 3)
         s = await git.state(p)
-        #expect(s.risks() == ["не закоммичено: изменено 1, новых 2", "нет в git: .env", "не отправлено: 1 коммит", "в stash: 1"])
+        #expect(s.risks() == ["not committed: 1 changed, 2 new", "not in git: .env", "1 commit not pushed", "stashed: 1"])
         #expect(s.words == "git repository, branch main, uncommitted: 3, unpushed commits: 1, stashes: 1")
     }
 
@@ -64,21 +64,21 @@ final class Repos {
         try r.git("p", "worktree", "add", "-q", "../w", "-b", "wave"); try r.git("p", "worktree", "add", "-q", "--detach", "../d")
         try r.home.file("w/c.txt", 4); try r.commit("w")
         var w = await git.state(r.path("w"))
-        #expect(w.risks().isEmpty && w.main == r.path("p") && w.branch == "wave" && w.text().hasPrefix("Ворктри «p», ветка wave: всё закоммичено"))
+        #expect(w.risks().isEmpty && w.main == r.path("p") && w.branch == "wave" && w.text().hasPrefix("Worktree of “p”, branch wave: all committed"))
         try r.home.file("w/c.txt", 5)
         try r.git("p", "worktree", "lock", "../w")
         w = await git.state(r.path("w"))
-        #expect(w.risks() == ["не закоммичено: изменено 1", "ворктри защищён командой git worktree lock"])
+        #expect(w.risks() == ["not committed: 1 changed", "the worktree is locked with git worktree lock"])
         // Without a branch the commits are held by nothing but the worktree.
         try r.home.file("d/e.txt", 4); try r.commit("d")
         let d = await git.state(r.path("d"))
-        #expect(d.branch == nil && d.risks() == ["1 коммит без ветки"])
+        #expect(d.branch == nil && d.risks() == ["1 commit without a branch"])
         // The main repository holds them both, unless they go with it.
         let p = await git.state(r.path("p"))
-        #expect(Set(p.worktrees) == [r.path("w"), r.path("d")] && p.risks().last?.hasPrefix("перестанут работать ворктри") == true)
-        #expect(p.risks(beside: [r.path("w"), r.path("d")]) == ["ремоута нет, это единственная копия истории"])
+        #expect(Set(p.worktrees) == [r.path("w"), r.path("d")] && p.risks().last?.hasPrefix("worktrees that stop working") == true)
+        #expect(p.risks(beside: [r.path("w"), r.path("d")]) == ["no remote, this is the only copy of the history"])
         try FileManager.default.removeItem(atPath: r.path("p"))
-        #expect(await git.state(r.path("w")).risks() == ["основной репозиторий пропал, проверить нечем"])
+        #expect(await git.state(r.path("w")).risks() == ["the main repository is gone, it cannot be checked"])
     }
 
     @Test func foldersAroundAndInsideOfRepositories() async throws {
@@ -88,14 +88,14 @@ final class Repos {
         try r.home.file("all/node_modules/x/.git/HEAD", 1); try r.home.file("plain/x", 1)
         func item(_ rel: String, _ care: Care = .own) throws -> Item { try r.home.item(rel, care: care) }
         let all = try #require(await git.report(try item("all")))
-        #expect(all.states.map(\.name) == ["one", "two", "t"] && all.text().hasPrefix("Внутри 3 репозитория: не всё сохранено в one, two"))
+        #expect(all.states.map(\.name) == ["one", "two", "t"] && all.text().hasPrefix("Holds 3 repositories: not everything is saved in one, two"))
         let plain = try item("plain"), cache = try item("all", .regen)
         #expect(await git.report(plain) == nil && !git.matters(cache))
         // A folder of a repository comes back from git when it is committed, and not when git ignores it.
         try r.home.file("all/two/art/a", 9); try r.commit("all/two"); try r.home.file("all/two/raw/b", 9)
         try Data("raw/\n".utf8).write(to: URL(fileURLWithPath: r.path("all/two/.git/info/exclude")))
         let art = await git.report(try item("all/two/art")), raw = await git.report(try item("all/two/raw"))
-        #expect(art?.text() == "Часть репозитория «two»: всё закоммичено" && raw?.risks() == ["git это не хранит"])
+        #expect(art?.text() == "Part of the repository “two”: all committed" && raw?.risks() == ["git does not keep this"])
         #expect(git.root(of: r.path("all/two/raw/b")) == r.path("all/two") && git.root(of: r.path("plain")) == nil)
     }
 
@@ -141,13 +141,13 @@ final class Repos {
         let r = try Repos()
         #expect(await Git(places: r.places).ask(s) == s)
         s.commits = true; s.remote = "x"; s.server = .gone
-        #expect(s.risks() == ["на сервере репозиторий не найден или закрыт"])
+        #expect(s.risks() == ["the server does not have this repository or it is closed"])
         s.server = .has(missing: 2)
-        #expect(s.risks() == ["на сервере нет: 2 коммита"])
+        #expect(s.risks() == ["2 commits are not on the server"])
         s.server = .has(missing: 0)
-        #expect(s.risks().isEmpty && s.text().hasSuffix("Сервер подтвердил"))
+        #expect(s.risks().isEmpty && s.text().hasSuffix("The server confirms"))
         #expect(GitState.isSecret(".env.local") && GitState.isSecret("a.PEM") && !GitState.isSecret(".env.example"))
-        #expect(await Git(places: Places(home: "/x", apps: "/y")).state("/x/p").trouble == "git не найден, проверить нечем")
+        #expect(await Git(places: Places(home: "/x", apps: "/y")).state("/x/p").trouble == "git not found, it cannot be checked")
     }
 }
 
@@ -162,11 +162,11 @@ extension OnTheMainThread { @MainActor @Suite(.enabled(if: Repos.program != nil)
         // It was clean when the map was read; the look right before the move counts.
         try r.home.file("dirty/new", 3)
         await m.sweep()
-        #expect(m.warning == .init(lines: ["«dirty»: не закоммичено: новых 1"], ids: [dirty.id]) && r.home.exists("clean/a.txt") && r.home.exists("dirty/new") && m.isIdle)
+        #expect(m.warning == .init(lines: ["“dirty”: not committed: 1 new"], ids: [dirty.id]) && r.home.exists("clean/a.txt") && r.home.exists("dirty/new") && m.isIdle)
         m.unmarkRisky()
         #expect(m.level.marked.map(\.id) == [clean.id] && m.warning == nil)
         await m.sweep()
-        #expect(!r.home.exists("clean") && r.home.exists("dirty") && m.note?.contains("git worktree prune в «p»") == true)
+        #expect(!r.home.exists("clean") && r.home.exists("dirty") && m.note?.contains("git worktree prune in “p”") == true)
         // The way back brings a working worktree.
         await m.undo()
         #expect(try r.git("clean", "status", "--porcelain").isEmpty)
@@ -188,7 +188,7 @@ extension OnTheMainThread { @MainActor @Suite(.enabled(if: Repos.program != nil)
         let sheet = Advisor.sheet(m.level.items, reports: m.reports, homes: m.homes, places: m.places, room: 9000)
         #expect(sheet.text.contains(#""project":"~/w: worktree of p, branch wave, all committed""#))
         await m.add([.init(path: r.path("w"), mark: true, advice: Advice(kind: .own, drop: false, why: "", by: "Codex", asked: true))])
-        #expect(m.level.items.count == 1 && m.gitRisks(m.level.items[0]).isEmpty && m.gitText(m.level.items[0])?.hasPrefix("Ворктри «p»") == true)
-        #expect(m.note?.contains("Не всё сохранено") == false)
+        #expect(m.level.items.count == 1 && m.gitRisks(m.level.items[0]).isEmpty && m.gitText(m.level.items[0])?.hasPrefix("Worktree of “p”") == true)
+        #expect(m.note?.contains("Not everything is saved") == false)
     }
 } }

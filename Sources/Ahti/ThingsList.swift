@@ -14,7 +14,7 @@ struct ThingsList: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Words.size(model.work?.bytes ?? model.markedFrees)).font(.system(size: 20, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                Text(model.work != nil ? (model.busy == .restore ? "Уже на месте" : "Уже в Корзине") : level.sealed != nil ? "Только просмотр" : marked.isEmpty ? "Ничего не отмечено, в списке \(listed.count)" : "\(marked.allSatisfy(\.tied) ? "Освободится" : "Освободится, самое большее"). Отмечено \(marked.count) из \(listed.count)\(looks)")
+                Text(model.work != nil ? (model.busy == .restore ? L("Already back") : L("Already in the Trash")) : level.sealed != nil ? L("View only") : marked.isEmpty ? L("Nothing marked, \(listed.count) in the list") : L("\(marked.allSatisfy(\.tied) ? L("Will be freed") : L("Will be freed at most")). Marked \(marked.count) of \(listed.count)\(looks)"))
                     .font(.system(size: 12)).foregroundStyle(tokens.mutedColor)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -30,7 +30,7 @@ struct ThingsList: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        MonoLabel("В списке · \(listed.count)", size: 10, tracking: 1.4).foregroundStyle(tokens.mutedColor).padding(.horizontal, 4)
+                        MonoLabel(L("In the list · \(listed.count)"), size: 10, tracking: 1.4).foregroundStyle(tokens.mutedColor).padding(.horizontal, 4)
                         if !listed.isEmpty { card(listed, level) }
                     }
                     .padding(16)
@@ -66,7 +66,7 @@ struct ThingsList: View {
                 if let note = model.note {
                     HStack(alignment: .firstTextBaseline) {
                         Text(note).font(.system(size: 12)).foregroundStyle(tokens.mutedColor).frame(maxWidth: .infinity, alignment: .leading)
-                        if !model.swept.isEmpty { Button("Вернуть") { Task { await model.undo() } }.buttonStyle(QuietButtonStyle(palette: palette, height: 24)).disabled(!model.isIdle).help("Вернуть из Корзины, ⌘Z") }
+                        if !model.swept.isEmpty { Button(L("Put Back")) { Task { await model.undo() } }.buttonStyle(QuietButtonStyle(palette: palette, height: 24)).disabled(!model.isIdle).help(L("Put back from the Trash, ⌘Z")) }
                     }
                 }
                 if model.isChanging { WorkView(model: model) }
@@ -76,7 +76,7 @@ struct ThingsList: View {
                     }
                     .buttonStyle(QuietButtonStyle(palette: palette, prominent: true, height: 34))
                     .disabled(!model.canSweep)
-                    .help(level.tool.map { "Удалит \($0.name), минуя Корзину" } ?? "⌘⌫")
+                    .help(level.tool.map { L("\($0.name) deletes it, past the Trash") } ?? "⌘⌫")
                 }
             }
             .padding(16)
@@ -112,19 +112,19 @@ struct ThingsList: View {
     private var helpers: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Button("Разобрать с \(model.agentName())") { model.askAgent(nil) }
+                Button(L("Sort Out with \(model.agentName())")) { model.askAgent(nil) }
                     .disabled(!model.scanned || model.level.items.isEmpty)
-                    .help("Чат с агентом об этих вещах, ⌘J. Уйдут имена, папки, размеры и даты, не содержимое.")
+                    .help(L("Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents."))
                 if !model.unknown.isEmpty {
                     Button("Jev: \(model.unknown.count)") { Task { await model.askJev() } }
                         .disabled(!model.isIdle)
-                        .help("Спросить Jev о непонятных папках: \(model.unknown.count). Уйдут имена, не содержимое.")
+                        .help(L("Ask Jev about unclear folders: \(model.unknown.count). Names are sent, not the contents."))
                 }
             }
             if !model.suggested.isEmpty {
-                Button("Отметить предложенное: \(model.suggested.count)") { model.markSuggested() }
+                Button(L("Mark What Is Suggested: \(model.suggested.count)")) { model.markSuggested() }
                     .disabled(!model.isIdle)
-                    .help("Отметит то, что агент предлагает убрать. Личное отмечайте сами.")
+                    .help(L("Marks what the agent suggests to remove. Mark personal things yourself."))
             }
         }
         .buttonStyle(QuietButtonStyle(palette: palette))
@@ -134,11 +134,11 @@ struct ThingsList: View {
     /// How big the marked things look when clones hide the truth.
     private var looks: String {
         let bytes = model.level.marked.reduce(0) { $0 + $1.bytes }
-        return Double(model.markedFrees) < Double(bytes) * 0.9 ? ", на вид \(Words.size(bytes))" : ""
+        return Double(model.markedFrees) < Double(bytes) * 0.9 ? L(", looks like \(Words.size(bytes))") : ""
     }
 
     private var title: String {
-        model.busy == .ask ? "Спрашиваю Jev…" : model.busy == .git ? "Проверяю git…" : model.level.tool?.button ?? "Убрать в Корзину"
+        model.busy == .ask ? L("Asking Jev…") : model.busy == .git ? L("Checking git…") : model.level.tool?.button ?? L("Move to Trash")
     }
 
     private func open(_ it: Item) { if it.opens { Task { await model.enter(it) } } else if it.placed { model.reveal(it) } }
@@ -155,11 +155,11 @@ struct WorkView: View {
                 ProgressView().controlSize(.small)
                 Text(title).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
-                if let w = model.work, w.total > 1 { Text("\(min(w.done + 1, w.total)) из \(w.total)").foregroundStyle(tokens.mutedColor).monospacedDigit().contentTransition(.numericText()) }
+                if let w = model.work, w.total > 1 { Text(L("\(min(w.done + 1, w.total)) of \(w.total)")).foregroundStyle(tokens.mutedColor).monospacedDigit().contentTransition(.numericText()) }
             }
             if let w = model.work, w.total > 1 { ProgressView(value: Double(w.done), total: Double(w.total)).progressViewStyle(ThickBar()) }
             if let w = model.work, w.total > 1 {
-                Button(w.stopping ? "Останавливаю…" : "Остановить") { model.cancel() }
+                Button(w.stopping ? L("Stopping…") : L("Stop")) { model.cancel() }
                     .buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette(), height: 24))
                     .keyboardShortcut(.cancelAction).disabled(w.stopping).frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -171,9 +171,9 @@ struct WorkView: View {
 
     private var title: String {
         switch model.busy {
-        case .restore: "Возвращаю «\(model.work?.name ?? "")»"
-        case .tool: "Удаляет \(model.level.tool?.name ?? "")"
-        default: "Убираю «\(model.work?.name ?? "")»"
+        case .restore: L("Putting back “\(model.work?.name ?? "")”")
+        case .tool: L("\(model.level.tool?.name ?? "") is deleting")
+        default: L("Moving “\(model.work?.name ?? "")”")
         }
     }
 }
@@ -224,16 +224,16 @@ struct ThingRow: View {
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(Words.size(item.bytes)).font(.system(size: 13)).foregroundStyle(marked ? tokens.inkColor : tokens.mutedColor)
-                if item.shares { Text("даст \(item.frees < 1_000_000 ? "0" : Words.size(item.frees))").font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
+                if item.shares { Text(L("frees \(item.frees < 1_000_000 ? "0" : Words.size(item.frees))")).font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
             }
             .monospacedDigit().fixedSize()
-            Button("Внутрь", systemImage: "chevron.forward", action: enter)
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help("Открыть содержимое, ⌘↓")
+            Button(L("Inside"), systemImage: "chevron.forward", action: enter)
+                .labelStyle(.iconOnly).buttonStyle(.borderless).help(L("Look inside, ⌘↓"))
                 .opacity(item.opens ? 1 : 0).disabled(!item.opens).accessibilityHidden(!item.opens)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
-        .help("\(Words.since(item)). \(item.after)\(item.shares ? " Освободит \(Words.frees(item.frees)): часть файлов — клоны и делит место с другими." : "")\(git.map { " \($0)." } ?? "")\(advice.map { " " + $0.text } ?? "")")
+        .help("\(Words.since(item)). \(item.after)\(item.shares ? L(" Frees \(Words.frees(item.frees)): some of the files are clones and share space with others.") : "")\(git.map { " \($0)." } ?? "")\(advice.map { " " + $0.text } ?? "")")
     }
 }
 
@@ -263,12 +263,12 @@ struct ThingMenu: View {
     let item: Item
 
     var body: some View {
-        if item.opens { Button("Открыть содержимое") { Task { await model.enter(item) } }.disabled(!model.isIdle) }
-        if item.placed { Button("Показать в Finder") { model.reveal(item) } }
-        Button("Спросить \(model.agentName())…") { model.askAgent(item) }
-        if model.reports[item.id]?.states.contains(where: \.canAsk) == true { Button("Сверить с сервером git") { Task { await model.askServer(item) } }.disabled(!model.isIdle) }
+        if item.opens { Button(L("Look Inside")) { Task { await model.enter(item) } }.disabled(!model.isIdle) }
+        if item.placed { Button(L("Show in Finder")) { model.reveal(item) } }
+        Button(L("Ask \(model.agentName())…")) { model.askAgent(item) }
+        if model.reports[item.id]?.states.contains(where: \.canAsk) == true { Button(L("Check with the git Server")) { Task { await model.askServer(item) } }.disabled(!model.isIdle) }
         Divider()
-        Button(model.level.isMarked(item) ? "Снять отметку" : "Отметить") { model.toggle(item) }.disabled(model.level.sealed != nil || !model.isIdle || item.fixed)
-        if model.level.pinned.contains(item.id) { Button("Убрать из списка") { model.unlist(item) }.disabled(!model.isIdle) }
+        Button(model.level.isMarked(item) ? L("Unmark") : L("Mark")) { model.toggle(item) }.disabled(model.level.sealed != nil || !model.isIdle || item.fixed)
+        if model.level.pinned.contains(item.id) { Button(L("Remove from List")) { model.unlist(item) }.disabled(!model.isIdle) }
     }
 }

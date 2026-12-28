@@ -25,31 +25,31 @@ struct ContentView: View {
         VStack(spacing: 0) {
             main(tokens)
             tokens.lineColor.frame(height: 1)
-            ShortcutFooter(hints, palette: theme.pickerPalette, settingsLabel: "Настройки", settingsHelp: "Настройки · ⌘,", onSettings: settings)
+            ShortcutFooter(hints, palette: theme.pickerPalette, settingsLabel: L("Settings"), settingsHelp: L("Settings · ⌘,"), onSettings: settings)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
         }
         .themedSurface(theme)
         .environment(\.tokens, tokens)
         .confirmationDialog(model.level.tool?.question(model.level.marked.count) ?? "", isPresented: $model.asksTool) {
-            Button("Удалить", role: .destructive) { Task { await model.cleanByTool() } }
-            Button("Отменить", role: .cancel) {}
+            Button(L("Delete"), role: .destructive) { Task { await model.cleanByTool() } }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { Text(model.level.tool?.warning ?? "") }
-        .confirmationDialog("Не всё сохранено в git", isPresented: Binding(get: { model.warning != nil }, set: { if !$0 { model.warning = nil } })) {
-            Button("Всё равно убрать в Корзину", role: .destructive) { Task { await model.sweep(sure: true) } }
-            Button("Снять с них отметки") { model.unmarkRisky() }
-            Button("Отменить", role: .cancel) {}
+        .confirmationDialog(L("Not everything is saved in git"), isPresented: Binding(get: { model.warning != nil }, set: { if !$0 { model.warning = nil } })) {
+            Button(L("Move to Trash Anyway"), role: .destructive) { Task { await model.sweep(sure: true) } }
+            Button(L("Unmark Them")) { model.unmarkRisky() }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { Text(warning) }
     }
 
     private var warning: String {
         let lines = model.warning?.lines ?? []
-        return (lines.prefix(6) + (lines.count > 6 ? ["И ещё \(lines.count - 6)."] : [])).joined(separator: "\n")
+        return (lines.prefix(6) + (lines.count > 6 ? [L("And \(lines.count - 6) more.")] : [])).joined(separator: "\n")
     }
 
     private var hints: [ShortcutHint] {
-        [.init("колесо", "масштаб"), .init("⌘↓", "внутрь")] + (model.levels.count > 1 ? [.init("⌘↑", "наверх")] : [])
-            + [.init("пробел", "отметить"), .init("⌘⌫", model.level.tool == nil ? "в Корзину" : "удалить"), .init("⌘J", "агент")]
+        [.init(L("wheel"), L("zoom")), .init("⌘↓", L("inside"))] + (model.levels.count > 1 ? [.init("⌘↑", L("up"))] : [])
+            + [.init(L("space"), L("mark")), .init("⌘⌫", model.level.tool == nil ? L("to Trash") : L("delete")), .init("⌘J", L("agent"))]
     }
 
     private func main(_ tokens: ThemeTokens) -> some View {
@@ -65,7 +65,7 @@ struct ContentView: View {
                         .allowsHitTesting(model.isIdle)
                     if model.isReading { Reading(model: model) }
                     else if model.scanned, model.level.items.isEmpty {
-                        ContentUnavailableView(model.levels.count == 1 ? "Больших вещей нет" : "Здесь пусто", systemImage: "circle.dashed")
+                        ContentUnavailableView(model.levels.count == 1 ? L("Nothing big here") : L("Empty"), systemImage: "circle.dashed")
                     }
                 }
                 .animation(still ? nil : .spring(duration: 0.35, bounce: 0), value: model.levels.count)
@@ -80,7 +80,7 @@ struct ContentView: View {
     }
 }
 
-/// "Больше 1 ГБ и не трогали 6 месяцев": the rule in words, the same one the corner sets.
+/// "Bigger than 1 GB and not used for 6 months": the rule in words, the same one the corner sets.
 struct RuleBar: View {
     @Bindable var model: Model
     @Environment(\.tokens) private var tokens
@@ -97,14 +97,14 @@ struct RuleBar: View {
     }
 
     @ViewBuilder private var rule: some View {
-        Text("Больше").fixedSize()
+        Text(L("Bigger than")).fixedSize()
         Menu(Words.size(model.level.least)) {
             ForEach(model.level.scale.sizes, id: \.self) { n in Button(Words.size(n)) { model.level.least = n } }
         }
         .fixedSize()
-        Text("и не трогали").fixedSize()
+        Text(L("and not used for")).fixedSize()
         Menu(Words.span(model.level.rest)) {
-            ForEach(model.level.scale.ages, id: \.self) { n in Button(n == 0 ? "Любой срок" : Words.span(n)) { model.level.rest = n } }
+            ForEach(model.level.scale.ages, id: \.self) { n in Button(n == 0 ? L("Any time") : Words.span(n)) { model.level.rest = n } }
         }
         .fixedSize()
     }
@@ -132,14 +132,14 @@ struct Reading: View {
             ProgressView().controlSize(.large)
             Text(Words.size(model.count.bytes)).font(.system(size: 20, weight: .semibold)).monospacedDigit()
             Text(title).foregroundStyle(tokens.mutedColor).monospacedDigit()
-            if case .look = model.busy { Button("Остановить") { model.cancel() }.buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette())).keyboardShortcut(.cancelAction) }
+            if case .look = model.busy { Button(L("Stop")) { model.cancel() }.buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette())).keyboardShortcut(.cancelAction) }
         }
     }
 
     private var title: String {
-        let files = Words.plural(model.count.files, "файл", "файла", "файлов")
-        if case .look(let name) = model.busy { return "Открываю «\(name)», \(files)" }
-        return "Смотрю диск, \(files)"
+        let files = L(model.count.files, "%@ file|%@ files")
+        if case .look(let name) = model.busy { return L("Opening “\(name)”, \(files)") }
+        return L("Reading the disk, \(files)")
     }
 }
 
@@ -163,22 +163,22 @@ struct PathBar: View {
             Spacer(minLength: 12)
             if model.adding > 0 {
                 ProgressView().controlSize(.mini)
-                Text("Измеряю добавленное: осталось \(model.adding)").foregroundStyle(tokens.mutedColor).monospacedDigit()
+                Text(L("Measuring what was added: \(model.adding) left")).foregroundStyle(tokens.mutedColor).monospacedDigit()
             } else if let left = model.learning, !model.isReading {
                 ProgressView().controlSize(.mini)
-                Text(left > 0 ? "Уточняю, сколько освободится: осталось \(left)" : "Уточняю").foregroundStyle(tokens.mutedColor).monospacedDigit()
-                    .help("Ищу клоны: файлы, которые делят место с другими. Потом отмечу то, что можно убрать.")
+                Text(left > 0 ? L("Working out what comes free: \(left) left") : L("Working it out")).foregroundStyle(tokens.mutedColor).monospacedDigit()
+                    .help(L("Looking for clones: files that share space with others. Then I mark what can go."))
             }
             else if model.asking > 0, !model.isReading {
                 ProgressView().controlSize(.mini)
-                Text("Спрашиваю git: осталось \(model.asking)").foregroundStyle(tokens.mutedColor).monospacedDigit()
+                Text(L("Asking git: \(model.asking) left")).foregroundStyle(tokens.mutedColor).monospacedDigit()
             }
             if model.level.restBytes > 0, model.level.folder != nil {
                 Text(rest).foregroundStyle(tokens.mutedColor)
             }
             if model.closed > 0 {
-                Button("\(Words.plural(model.closed, "папка закрыта", "папки закрыты", "папок закрыто")). Дать доступ") { model.openAccess() }
-                    .buttonStyle(.plain).foregroundStyle(tokens.linkColor).help("Системные настройки, «Полный доступ к диску»")
+                Button(L(model.closed, "%@ folder is closed. Allow access|%@ folders are closed. Allow access")) { model.openAccess() }
+                    .buttonStyle(.plain).foregroundStyle(tokens.linkColor).help(L("System Settings, “Full Disk Access”"))
             }
         }
         .lineLimit(1)
@@ -190,7 +190,7 @@ struct PathBar: View {
     private var rest: String {
         let size = Words.size(model.level.restBytes)
         if let rest = model.level.remainder { return "\(rest): \(size)" }
-        return model.level.restCount > 0 ? "Ещё \(size) мелочи" : "Ещё \(size) не показано"
+        return model.level.restCount > 0 ? L("\(size) more in small things") : L("\(size) more not shown")
     }
 }
 
@@ -215,21 +215,21 @@ struct SettingsView: View {
     var body: some View {
         let tokens = theme.tokens, quiet = QuietButtonStyle(palette: theme.pickerPalette)
         VStack(alignment: .leading, spacing: 20) {
-            ThemeSettingsSection(theme: theme, title: "Оформление")
-            ThemedSection("Агент", tokens: tokens) {
+            ThemeSettingsSection(theme: theme, title: L("Appearance"))
+            ThemedSection(L("Agent"), tokens: tokens) {
                 AgentSettingsSection(preferences: preferences, tokens: tokens, showsSandbox: false, autoProbe: asksAgent)
-                Text("Пока модель и Effort не выбраны, Ahti берёт младшую модель (Luna у Codex, Haiku у Claude, Flash у Gemini) и Low. Агент работает в песочнице: менять файлы на диске и читать ваши документы, проекты и ключи она не даёт. Разговор идёт через ваш аккаунт у агента.")
+                Text(L("Until you choose a model and effort, Ahti takes the small model (Luna for Codex, Haiku for Claude, Flash for Gemini) and Low. The agent works in a sandbox: it cannot change files on the disk or read your documents, projects and keys. The talk goes through your own account with the agent."))
                     .font(.system(size: 12)).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
             }
             ThemedSection("Jev", tokens: tokens) {
-                SecureField("Ключ", text: $key, prompt: Text(JevKey.fromShell == nil ? "Вставьте ключ" : "Взят из TYPESAFE_API_KEY")).textFieldStyle(.roundedBorder).labelsHidden()
+                SecureField(L("Key"), text: $key, prompt: Text(JevKey.fromShell == nil ? L("Paste the key") : L("Taken from TYPESAFE_API_KEY"))).textFieldStyle(.roundedBorder).labelsHidden()
                 HStack {
                     Text(note).foregroundStyle(tokens.mutedColor)
                     Spacer()
-                    Button("Удалить") { save("", "Ключ удалён.") }.buttonStyle(quiet)
-                    Button("Сохранить") { save(key, "Ключ в Связке ключей.") }.buttonStyle(quiet).disabled(key.isEmpty)
+                    Button(L("Delete")) { save("", L("The key is deleted.")) }.buttonStyle(quiet)
+                    Button(L("Save")) { save(key, L("The key is in the Keychain.")) }.buttonStyle(quiet).disabled(key.isEmpty)
                 }
-                Text("Jev называет непонятные папки, только когда вы его спросите. Ему уходят имя папки, имя папки над ней и до двенадцати имён внутри. Содержимое файлов, документы, загрузки, фото и видео не уходят.")
+                Text(L("Jev names unclear folders only when you ask. It gets the name of the folder, the name of the folder above it and up to twelve names inside. The contents of files, documents, downloads, photos and videos are not sent."))
                     .font(.system(size: 12)).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
             }
         }

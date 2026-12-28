@@ -115,7 +115,7 @@ extension Item {
     mutating func nameBackup(now: Int) {
         guard path.contains("/MobileSync/Backup/") else { return }
         let info = NSDictionary(contentsOfFile: "\(path)/Info.plist")
-        name = (info?["Device Name"] as? String).map { "Копия \($0)" } ?? "Копия устройства"
+        name = (info?["Device Name"] as? String).map { L("Backup of \($0)") } ?? L("Device backup")
         if let made = info?["Last Backup Date"] as? Date { idle = days(now, Int(made.timeIntervalSince1970)) }
     }
 }
@@ -181,7 +181,7 @@ struct Picking {
             var r = Rules.application(kid.name, top: false)
             if r.how == .hide || (r.how == .open && !kid.dir) { continue }
             // Suites keep their programs in a folder of their own.
-            if r.how == .open { r = Rule(how: .unit, care: .app, what: "Папка программ", after: "Их можно установить заново.", symbol: "app") }
+            if r.how == .open { r = Rule(how: .unit, care: .app, what: L("Folder of apps"), after: L("You can install them again."), symbol: "app") }
             out.append(Item(kid, path: "\(shared)/\(kid.name)", rule: r, now: now))
         }
     }

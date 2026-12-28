@@ -20,6 +20,14 @@ require(icon.count > 8 && icon.prefix(4) == Data("icns".utf8), "invalid ICNS ico
 for folder in ["Desktop", "Documents", "Downloads"] {
     require(!((app.object(forInfoDictionaryKey: "NS\(folder)FolderUsageDescription") as? String) ?? "").isEmpty, "no reason for \(folder)")
 }
+require(Set(app.localizations).isSuperset(of: ["en", "ru", "uk"]) && app.developmentLocalization == "en", "unexpected app localizations")
+let words = Bundle(url: resources.appendingPathComponent("Ahti_AhtiCore.bundle"))
+for (language, expected) in ["en": "Move to Trash", "ru": "Убрать в Корзину", "uk": "Прибрати у Смітник"] {
+    let table = words?.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: language).flatMap { NSDictionary(contentsOf: $0) as? [String: String] }
+    require(table?["Move to Trash"] == expected, "no words for \(language)")
+    let reasons = app.url(forResource: "InfoPlist", withExtension: "strings", subdirectory: nil, localization: language).flatMap { NSDictionary(contentsOf: $0) as? [String: String] }
+    require(reasons?.count == 3, "no reasons for the folders in \(language)")
+}
 for file in ["LICENSE", "THIRD_PARTY_NOTICES.md"] {
     require(FileManager.default.fileExists(atPath: resources.appendingPathComponent(file).path), "\(file) missing")
 }

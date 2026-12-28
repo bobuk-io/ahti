@@ -57,7 +57,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         m.up()
         await m.undo()
         #expect(h.exists("Library/Caches/tool/old/a") && m.levels[0].items.count == 1 && m.levels[0].items[0].bytes == 1_000_000)
-        #expect(m.swept.isEmpty && m.note == "Всё на месте.")
+        #expect(m.swept.isEmpty && m.note == "Everything is back.")
     }
 
     /// Real sizes, because the scan keeps nothing smaller.
@@ -88,7 +88,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         #expect(m.level.marked.map(\.path) == [twin.path])
         // A removal in the middle of the learning says the truth and does not disturb it.
         await m.sweep()
-        #expect(m.level.items.count == 2 && m.note?.contains("освободится почти ничего") == true, "\(m.note ?? "")")
+        #expect(m.level.items.count == 2 && m.note?.contains("frees almost nothing") == true, "\(m.note ?? "")")
         await m.learned()
         #expect(m.level.settled && m.level.marked.isEmpty && m.level.items.allSatisfy(\.tied))
     }
@@ -130,7 +130,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         try FileManager.default.removeItem(atPath: "\(h.places.home)/Library/Caches/b")
         await m.sweep()
         #expect(m.level.items.map(\.name) == ["Library/Caches/b"] && m.level.marked.isEmpty)
-        #expect(m.note?.contains("Уже не найдено") == true)
+        #expect(m.note?.contains("No longer there") == true)
     }
 
     @Test func jevWithoutAKeySaysSo() async throws {
@@ -139,7 +139,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         let m = try await shown(h, [".foo"])
         m.level.items[0].care = .unknown
         await m.askJev()
-        #expect(m.note == "Нет ключа Jev. Добавьте его в настройках." && m.isIdle)
+        #expect(m.note == "No Jev key. Add it in Settings." && m.isIdle)
     }
 
     @Test func theCornerFollowsTheHandToEveryEdge() async throws {
@@ -168,7 +168,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         await m.sweep()
         #expect(m.asksTool && m.level.items.map(\.name) == before)
         await m.cleanByTool()
-        #expect(m.note?.hasPrefix("Удалено: 1.") == true, "\(m.note ?? "")")
+        #expect(m.note?.hasPrefix("Deleted: 1.") == true, "\(m.note ?? "")")
         #expect(Set(m.level.items.map(\.name)) == Set(before).subtracting(["idna"]) && before.count > 2)
         #expect(m.swept.isEmpty && m.level.marked.isEmpty)
     }

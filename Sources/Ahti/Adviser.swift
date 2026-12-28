@@ -88,7 +88,7 @@ import SwiftUI
                 list.insert(path)
                 if a.mark { marks[path] = true }
             case .path(let path):
-                if let up = model.holder(of: path) { no.append((a.path, "Лежит внутри «\(up.name)»")); continue }
+                if let up = model.holder(of: path) { no.append((a.path, L("Lies inside “\(up.name)”"))); continue }
                 a.path = path
                 // Of two folders, one in the other, the outer one is enough.
                 if new.contains(where: { path == $0.path || path.hasPrefix($0.path + "/") }) { continue }
@@ -108,15 +108,15 @@ import SwiftUI
         let drop = advice.values.filter { $0.drop && !$0.asked }.count
         let unsaved = on.filter { !model.gitRisks($0).isEmpty }.map { Self.quote($0.name) }
         let notes = [
-            on.isEmpty ? nil : "Отмечено: \(on.count), \(Words.size(on.reduce(0) { $0 + $1.bytes })).",
-            own.isEmpty ? nil : "Среди них личное: \(own.joined(separator: ", ")).",
-            unsaved.isEmpty ? nil : "Не всё сохранено в git: \(unsaved.joined(separator: ", ")).",
-            off == 0 ? nil : "Отметок снято: \(off).",
-            stuck == 0 ? nil : "Не отмечено: \(stuck). Это открывается, но целиком не убирается.",
-            drop == 0 ? nil : "В списке с советом убрать, без отметки: \(drop).",
-            new.isEmpty ? nil : "Измеряю и добавляю в список\(new.allSatisfy(\.mark) ? " с отметкой" : ""): \(new.map { Self.quote(($0.path as NSString).lastPathComponent) }.joined(separator: ", ")).",
-            no.isEmpty ? nil : "Не добавлено: \(no.map { "\(Self.quote($0.0)) (\($0.1.prefix(1).lowercased() + $0.1.dropFirst()))" }.joined(separator: ", ")).",
-            on.isEmpty && !new.contains(where: \.mark) ? nil : "Проверьте список и нажмите «Убрать в Корзину»."].compactMap { $0 }
+            on.isEmpty ? nil : L("Marked: \(on.count), \(Words.size(on.reduce(0) { $0 + $1.bytes }))."),
+            own.isEmpty ? nil : L("Personal among them: \(own.joined(separator: ", "))."),
+            unsaved.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.joined(separator: ", "))."),
+            off == 0 ? nil : L("Marks taken away: \(off)."),
+            stuck == 0 ? nil : L("Not marked: \(stuck). You can open these, but not remove them as a whole."),
+            drop == 0 ? nil : L("In the list with the advice to remove, not marked: \(drop)."),
+            new.isEmpty ? nil : L("Measuring and adding to the list\(new.allSatisfy(\.mark) ? L(" with a mark") : ""): \(new.map { Self.quote(($0.path as NSString).lastPathComponent) }.joined(separator: ", "))."),
+            no.isEmpty ? nil : L("Not added: \(no.map { "\(Self.quote($0.0)) (\($0.1.prefix(1).lowercased() + $0.1.dropFirst()))" }.joined(separator: ", "))."),
+            on.isEmpty && !new.contains(where: \.mark) ? nil : L("Check the list and press “Move to Trash”.")].compactMap { $0 }
         return [got.shown, notes.joined(separator: " ")].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
@@ -125,17 +125,17 @@ import SwiftUI
 
     // MARK: The window
 
-    static let starters = ["Разбери непонятные вещи", "Что можно убрать без потерь?", "Отметь старые сборки и кэши"]
-    static let intro = "Агенту уходят имена, папки, размеры, даты и состояние git того, что на карте. Содержимое файлов Ahti не отправляет. Скажите, что убрать: агент добавит это в список и отметит. Удалить он не может, кнопку нажимаете вы."
+    static let starters = [L("Sort out the unclear things"), L("What can go without a loss?"), L("Mark old builds and caches")]
+    static let intro = L("The agent gets names, folders, sizes, dates and the git state of what is on the map. Ahti never sends the contents of files. Say what to remove: the agent adds it to the list and marks it. It cannot delete anything, you press the button.")
 
     func open(about it: Item?, theme: ThemeStore, settings: @escaping () -> Void) {
         if window == nil {
-            window = AgentChatWindowController(title: "Разбор с агентом", frameName: "Chat", intro: Self.intro, emptyTitle: "Что разобрать?", starters: Self.starters,
+            window = AgentChatWindowController(title: L("Sort Out with an Agent"), frameName: "Chat", intro: Self.intro, emptyTitle: L("What shall we sort out?"), starters: Self.starters,
                                                preferences: preferences, theme: theme, session: session, onSettings: settings)
         }
         Task { await look() }
         window?.show()
-        if let it, session.draft.isEmpty { session.draft = "Что такое «\(it.name)» и можно ли это убрать?" }
+        if let it, session.draft.isEmpty { session.draft = L("What is “\(it.name)” and can it go?") }
     }
 
     func shutdown() async {

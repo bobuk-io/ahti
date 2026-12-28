@@ -51,7 +51,7 @@ struct MapView: View {
                     .simultaneousGesture(pan(plot))
                     .background(WheelReader { turn, at in model.turn(turn, plot, at: at) })
                     .contextMenu { if let it = level.items.first(where: { $0.id == hovered ?? model.selection }) { ThingMenu(model: model, item: it) } }
-                    .accessibilityLabel("Карта: размер и время без дела. Те же вещи есть в списке.")
+                    .accessibilityLabel(L("Map: size against time without use. The same things are in the list."))
                 if !level.items.isEmpty { corner(plot, level) }
                 if grabbed == nil, pulled == nil, let it = level.items.first(where: { $0.id == hovered }), plot.shows(plot.point(it)) { card(it, plot) }
                 if level.lens.isClose { zoomed(plot, level.lens) }
@@ -76,10 +76,10 @@ struct MapView: View {
     }
 
     private func zoomed(_ plot: Plot, _ lens: Lens) -> some View {
-        Button("×\(lens.times.formatted(.number.precision(.fractionLength(lens.times < 10 ? 1 : 0)).locale(Locale(identifier: "ru")))) · Вся карта") { model.level.lens = .whole }
+        Button(L("×\(lens.times.formatted(.number.precision(.fractionLength(lens.times < 10 ? 1 : 0)).locale(L10n.speech.locale))) · Whole Map")) { model.level.lens = .whole }
             .buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette(), height: 24))
             .background(tokens.panelColor, in: RoundedRectangle(cornerRadius: 6))
-            .help("Показать всю карту, ⌘0")
+            .help(L("Show the whole map, ⌘0"))
             .fixedSize()
             .frame(width: plot.frame.width - 8, height: plot.frame.height - 8, alignment: .bottomTrailing)
             .position(x: plot.frame.midX, y: plot.frame.midY)
@@ -106,8 +106,8 @@ struct MapView: View {
                 .overlay(Circle().stroke(tokens.panelColor, lineWidth: 2))
                 .contentShape(Circle().inset(by: -8))
                 .gesture(drag(plot, level, x: true, y: true))
-                .help("Потяните угол, чтобы изменить правило")
-                .accessibilityLabel("Граница: больше \(Words.size(level.least)), не трогали \(Words.span(level.rest))")
+                .help(L("Drag the corner to change the rule"))
+                .accessibilityLabel(L("Limit: bigger than \(Words.size(level.least)), not used for \(Words.span(level.rest))"))
     }
 
     /// Each side of the rule moves alone too.
@@ -203,11 +203,11 @@ struct MapView: View {
                 Text(Words.size(it.bytes)).monospacedDigit()
             }
             Text("\(it.what). \(Words.since(it)).").font(.system(size: 12))
-            if it.shares { Text("Освободит \(Words.frees(it.frees)): часть файлов — клоны и делит место с другими.").font(.system(size: 12)) }
+            if it.shares { Text(L("Frees \(Words.frees(it.frees)): some of the files are clones and share space with others.")).font(.system(size: 12)) }
             Text(it.after).font(.system(size: 12)).foregroundStyle(tokens.mutedColor)
             if let git = model.gitText(it) { Text(git).font(.system(size: 12)) }
             if let a = model.advice[it.id] { Text(a.text).font(.system(size: 12)) }
-            if it.opens { Text("Двойной щелчок откроет содержимое.").font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
+            if it.opens { Text(L("Double-click to look inside.")).font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(12)

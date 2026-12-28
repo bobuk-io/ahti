@@ -43,24 +43,24 @@ public struct GitState: Sendable, Equatable {
     public func risks(beside: [String] = []) -> [String] {
         if let trouble { return [trouble] }
         var out: [String] = []
-        if ignored { return ["git это не хранит"] }
-        if changed + new > 0 { out.append("не закоммичено: " + [changed > 0 ? "изменено \(changed)" : nil, new > 0 ? "новых \(new)" : nil].compactMap { $0 }.joined(separator: ", ")) }
-        if halfway { out.append("не закончен merge или rebase") }
-        if !secrets.isEmpty { out.append("нет в git: \(secrets.prefix(3).joined(separator: ", "))\(secrets.count > 3 ? " и ещё \(secrets.count - 3)" : "")") }
+        if ignored { return [L("git does not keep this")] }
+        if changed + new > 0 { out.append(L("not committed: ") + [changed > 0 ? L("\(changed) changed") : nil, new > 0 ? L("\(new) new") : nil].compactMap { $0 }.joined(separator: ", ")) }
+        if halfway { out.append(L("a merge or rebase is not finished")) }
+        if !secrets.isEmpty { out.append(L("not in git: \(secrets.prefix(3).joined(separator: ", "))\(secrets.count > 3 ? L(" and \(secrets.count - 3) more") : "")")) }
         if part != nil { return out }
-        if locked { out.append("ворктри защищён командой git worktree lock") }
+        if locked { out.append(L("the worktree is locked with git worktree lock")) }
         if main != nil {
-            if lost > 0 { out.append("\(Words.plural(lost, "коммит", "коммита", "коммитов")) без ветки") }
+            if lost > 0 { out.append(L(lost, "%@ commit without a branch|%@ commits without a branch")) }
         } else {
-            if remote == nil, commits { out.append("ремоута нет, это единственная копия истории") }
-            else if lost > 0 { out.append("не отправлено: \(Words.plural(lost, "коммит", "коммита", "коммитов"))") }
-            if stashes > 0 { out.append("в stash: \(stashes)") }
+            if remote == nil, commits { out.append(L("no remote, this is the only copy of the history")) }
+            else if lost > 0 { out.append(L(lost, "%@ commit not pushed|%@ commits not pushed")) }
+            if stashes > 0 { out.append(L("stashed: \(stashes)")) }
             let left = worktrees.filter { w in !beside.contains { w == $0 || w.hasPrefix($0 + "/") } }
-            if !left.isEmpty { out.append("перестанут работать ворктри: \(left.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))\(left.count > 3 ? " и ещё \(left.count - 3)" : "")") }
+            if !left.isEmpty { out.append(L("worktrees that stop working: \(left.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))\(left.count > 3 ? L(" and \(left.count - 3) more") : "")")) }
         }
         switch server {
-        case .gone: out.append("на сервере репозиторий не найден или закрыт")
-        case .has(let missing) where missing > 0 && lost == 0 && main == nil: out.append("на сервере нет: \(Words.plural(missing, "коммит", "коммита", "коммитов"))")
+        case .gone: out.append(L("the server does not have this repository or it is closed"))
+        case .has(let missing) where missing > 0 && lost == 0 && main == nil: out.append(L(missing, "%@ commit is not on the server|%@ commits are not on the server"))
         default: break
         }
         return out
@@ -69,13 +69,13 @@ public struct GitState: Sendable, Equatable {
     /// One line about what it is and how it stands.
     public func text(beside: [String] = []) -> String {
         let risks = risks(beside: beside)
-        if part != nil { return "Часть репозитория «\(name)»: \(risks.isEmpty ? "всё закоммичено" : risks.joined(separator: "; "))" }
-        let what = main.map { "Ворктри «\(($0 as NSString).lastPathComponent)»" } ?? "Репозиторий"
-        let at = branch.map { ", ветка \($0)" } ?? (trouble == nil && commits ? ", без ветки" : "")
+        if part != nil { return L("Part of the repository “\(name)”: \(risks.isEmpty ? L("all committed") : risks.joined(separator: "; "))") }
+        let what = main.map { L("Worktree of “\(($0 as NSString).lastPathComponent)”") } ?? L("Repository")
+        let at = branch.map { L(", branch \($0)") } ?? (trouble == nil && commits ? L(", no branch") : "")
         if !risks.isEmpty { return "\(what)\(at): \(risks.joined(separator: "; "))" }
-        let kept = main != nil ? "всё закоммичено, \(branch == nil ? "коммиты останутся" : "ветка останется")\(remote != nil && ahead > 0 ? ", не отправлено: \(ahead)" : "")"
-            : !commits ? "коммитов ещё нет" : "всё отправлено\(remote.map { "\($0.hasPrefix("папку") ? " в" : " на") \($0)" } ?? "")"
-        let asked = switch server { case .has(missing: 0): ". Сервер подтвердил"; case .silent: ". Сервер не ответил"; default: "" }
+        let kept = main != nil ? L("all committed, \(branch == nil ? L("the commits stay") : L("the branch stays"))\(remote != nil && ahead > 0 ? L(", not pushed: \(ahead)") : "")")
+            : !commits ? L("no commits yet") : remote.map { address.map(Git.isFolder) == true ? L("all pushed to the folder “\($0)”") : L("all pushed to \($0)") } ?? L("all pushed")
+        let asked = switch server { case .has(missing: 0): L(". The server confirms"); case .silent: L(". The server did not answer"); default: "" }
         return "\(what)\(at): \(kept)\(asked)"
     }
 
@@ -105,14 +105,14 @@ public struct GitReport: Sendable, Equatable {
     public func risks(beside: [String] = []) -> [String] {
         let bad = states.map { ($0, $0.risks(beside: beside)) }.filter { !$0.1.isEmpty }
         var out = states.count == 1 ? bad.flatMap(\.1) : bad.map { "\($0.0.name): \($0.1.joined(separator: "; "))" }
-        if cut { out.append("репозиториев внутри слишком много, проверены не все") }
+        if cut { out.append(L("too many repositories inside, not all were checked")) }
         return out
     }
     public func text(beside: [String] = []) -> String {
         if states.count == 1, !cut { return states[0].text(beside: beside) }
         let bad = states.filter { !$0.risks(beside: beside).isEmpty }
-        let many = Words.plural(states.count, "репозиторий", "репозитория", "репозиториев")
-        return "Внутри \(many)\(cut ? " или больше" : ""): " + (bad.isEmpty ? "всё сохранено" : "не всё сохранено в \(bad.prefix(3).map(\.name).joined(separator: ", "))\(bad.count > 3 ? " и ещё \(bad.count - 3)" : "")")
+        let many = L(states.count, "Holds %@ repository|Holds %@ repositories")
+        return "\(many)\(cut ? L(" or more") : ""): " + (bad.isEmpty ? L("everything is saved") : L("not everything is saved in \(bad.prefix(3).map(\.name).joined(separator: ", "))\(bad.count > 3 ? L(" and \(bad.count - 3) more") : "")"))
     }
     var words: String { states.count == 1 ? states[0].words : "holds \(states.count) git repositories, with unsaved work: \(states.filter { !$0.risks().isEmpty }.count)" }
 }
@@ -184,14 +184,14 @@ public struct Git: Sendable {
     public func state(_ root: String, part: String? = nil) async -> GitState {
         var out = GitState(root: root)
         out.part = part
-        guard program != nil else { out.trouble = "git не найден, проверить нечем"; return out }
+        guard program != nil else { out.trouble = L("git not found, it cannot be checked"); return out }
         // A worktree whose repository is gone: git itself only says "not a repository".
         var st = stat()
         if lstat(root + "/.git", &st) == 0, st.st_mode & S_IFMT == S_IFREG, let link = try? String(contentsOfFile: root + "/.git", encoding: .utf8), link.hasPrefix("gitdir: ") {
             let to = link.dropFirst(8).trimmingCharacters(in: .whitespacesAndNewlines)
-            if lstat(to.hasPrefix("/") ? to : root + "/" + to, &st) != 0 { out.trouble = "основной репозиторий пропал, проверить нечем"; return out }
+            if lstat(to.hasPrefix("/") ? to : root + "/" + to, &st) != 0 { out.trouble = L("the main repository is gone, it cannot be checked"); return out }
         }
-        let failed = "git не смог это проверить"
+        let failed = L("git could not check this")
         guard let settings = await run(root, ["config", "--show-scope", "--includes", "-z", "--get-regexp", #"^(filter\..*|remote\..*\.url)$"#], fine: [0, 1]) else { out.trouble = failed; return out }
         let (off, address) = Self.read(settings: settings)
         guard let lines = await run(root, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--absolute-git-dir"], off)?.split(separator: "\n").map(String.init),
@@ -291,9 +291,11 @@ public struct Git: Sendable {
         address.hasPrefix("https://") || address.hasPrefix("ssh://") || address.wholeMatch(of: /[A-Za-z0-9_.][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9.-]*:[^:].*/) != nil
     }
 
+    static func isFolder(_ address: String) -> Bool { !isServer(address) && !address.hasPrefix("http://") && !address.hasPrefix("git://") }
+
     /// "git@github.com:acme/app.git" is "github.com/acme/app". A name or a password in it is not shown.
     static func name(_ address: String) -> String {
-        guard isServer(address) || address.hasPrefix("http://") || address.hasPrefix("git://") else { return "папку «\(((address.hasSuffix("/.git") ? String(address.dropLast(5)) : address) as NSString).lastPathComponent)»" }
+        if isFolder(address) { return ((address.hasSuffix("/.git") ? String(address.dropLast(5)) : address) as NSString).lastPathComponent }
         var s = address
         if let scheme = s.range(of: "://") {
             s = String(s[scheme.upperBound...])

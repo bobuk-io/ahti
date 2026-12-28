@@ -163,7 +163,7 @@ final class Home {
         try h.file(".foo/Data/x", 400_000)
         let site = try #require(look(inside: h.item("work/site", care: .own), h.places, progress: Tally()))
         #expect(site.items.first { $0.name == "node_modules" }?.care == .regen)
-        #expect(site.items.first { $0.name == ".git" }?.what == "История git")
+        #expect(site.items.first { $0.name == ".git" }?.what == "git history")
         let foo = try #require(look(inside: h.item(".foo", care: .unknown), h.places, progress: Tally()))
         #expect(foo.items.map(\.care) == [.unknown])
     }
@@ -227,7 +227,7 @@ final class Home {
         // The old place is taken by now: nothing is written over.
         let again = h.remover.sweep([try h.item("Library/Caches/tool/old")])
         try h.file("Library/Caches/tool/old/newer")
-        #expect(h.remover.restore(again.moved).refused.first?.why == "Место уже занято")
+        #expect(h.remover.restore(again.moved).refused.first?.why == "Its place is taken")
         #expect(h.exists("Library/Caches/tool/old/newer"))
     }
 
@@ -242,7 +242,7 @@ final class Home {
         let list = [old, outside, try h.item("Library/Mail"), try h.item("Documents"), try h.item(".ollama/models/x"), try h.item("link"), try h.item("link/sub")]
         let r = h.remover.sweep(list)
         #expect(r.moved.isEmpty && r.refused.count == list.count)
-        #expect(r.refused.map(\.why).suffix(2) == ["Теперь это ссылка", "Путь ведёт через ссылку"])
+        #expect(r.refused.map(\.why).suffix(2) == ["This is a link now", "The path leads through a link"])
     }
 }
 
@@ -259,9 +259,9 @@ final class Home {
     }
 
     @Test func russianWords() {
-        #expect(Words.size(64_200_000_000) == "64,2 ГБ" && Words.size(118_000_000_000) == "118 ГБ" && Words.size(850_000_000) == "850 МБ")
-        #expect(Words.size(12_000) == "12 КБ" && Words.size(1_500_000) == "1,5 МБ" && Words.size(1_000_000_000) == "1 ГБ")
-        #expect(Words.span(1) == "1 день" && Words.span(12) == "12 дней" && Words.span(800) == "2 года 2 месяца" && Words.span(213) == "7 месяцев")
+        #expect(Words.size(64_200_000_000) == "64.2 GB" && Words.size(118_000_000_000) == "118 GB" && Words.size(850_000_000) == "850 MB")
+        #expect(Words.size(12_000) == "12 KB" && Words.size(1_500_000) == "1.5 MB" && Words.size(1_000_000_000) == "1 GB")
+        #expect(Words.span(1) == "1 day" && Words.span(12) == "12 days" && Words.span(800) == "2 years 2 months" && Words.span(213) == "7 months")
     }
 }
 

@@ -14,8 +14,8 @@ import SwiftUI
     private let theme: ThemeStore
     private(set) var map: HostedWindowController!
     private(set) var settings: HostedWindowController!
-    private let back = StripButton(glyph: .back, label: "Наверх · ⌘↑")
-    private let reload = StripButton(glyph: .reload, label: "Проверить диск заново · ⌘R")
+    private let back = StripButton(glyph: .back, label: L("Up · ⌘↑"))
+    private let reload = StripButton(glyph: .reload, label: L("Read the disk again · ⌘R"))
 
     /// The tests bring a model on a made-up home folder.
     init(model: Model? = nil, theme: ThemeStore? = nil, adviser: Adviser? = nil) {
@@ -66,7 +66,7 @@ import SwiftUI
         map.onClose = { NSApplication.shared.terminate(nil) }
         settings = HostedWindowController(frameName: "Settings", window: {
             let window = ChromeWindow(contentRect: NSRect(origin: .zero, size: ChromeMetrics.windowSize(forBody: NSSize(width: 480, height: 640))), theme: theme, showsTitle: true)
-            window.title = "Настройки"
+            window.title = L("Settings")
             window.contentMinSize = NSSize(width: 480, height: 360)
             return window
         }, rootView: { SettingsRoot(theme: theme, preferences: adviser.preferences) })
@@ -77,7 +77,7 @@ import SwiftUI
     private func follow() {
         withObservationTracking {
             let level = model.level
-            let title = level.folder.map { "\($0.name) · \(Words.size($0.bytes))" } ?? (model.scanned ? "Ahti · свободно \(Words.size(model.free))" : "Ahti")
+            let title = level.folder.map { "\($0.name) · \(Words.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Words.size(model.free)) free") : "Ahti")
             back.isEnabled = model.levels.count > 1
             reload.isEnabled = model.isIdle
             let done = model.work.flatMap { $0.total > 1 ? Double($0.done) / Double($0.total) : nil }
@@ -120,8 +120,8 @@ import SwiftUI
         case #selector(goBack): return model.levels.count > 1
         case #selector(zoomIn): return model.isIdle && !model.level.items.isEmpty
         case #selector(zoomOut), #selector(zoomAll): return model.level.lens.isClose
-        case #selector(toggleList): item.title = model.showsList ? "Скрыть список" : "Показать список"; return true
-        case #selector(askAgent): item.title = "Разобрать с \(model.agentName())…"; return model.scanned && !model.isReading
+        case #selector(toggleList): item.title = model.showsList ? L("Hide List") : L("Show List"); return true
+        case #selector(askAgent): item.title = L("Sort Out with \(model.agentName())…"); return model.scanned && !model.isReading
         case #selector(askJev): return model.isIdle && !model.unknown.isEmpty
         default: return true
         }
@@ -140,44 +140,44 @@ import SwiftUI
             it.target = self
         }
         menu("Ahti") { m in
-            m.addItem(withTitle: "Об Ahti", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+            m.addItem(withTitle: L("About Ahti"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
             m.addItem(.separator())
-            own(m, "Настройки…", #selector(showSettings), ",")
+            own(m, L("Settings…"), #selector(showSettings), ",")
             m.addItem(.separator())
-            m.addItem(withTitle: "Скрыть Ahti", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-            m.addItem(withTitle: "Завершить Ahti", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            m.addItem(withTitle: L("Hide Ahti"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+            m.addItem(withTitle: L("Quit Ahti"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
-        menu("Файл") { m in
-            own(m, "Убрать в Корзину", #selector(sweep), "\u{8}")
-            own(m, "Показать в Finder", #selector(reveal), "r", [.command, .shift])
+        menu(L("File")) { m in
+            own(m, L("Move to Trash"), #selector(sweep), "\u{8}")
+            own(m, L("Show in Finder"), #selector(reveal), "r", [.command, .shift])
             m.addItem(.separator())
-            own(m, "Разобрать с агентом…", #selector(askAgent), "j")
-            own(m, "Спросить Jev о непонятном", #selector(askJev))
+            own(m, L("Sort Out with an Agent…"), #selector(askAgent), "j")
+            own(m, L("Ask Jev About Unclear Folders"), #selector(askJev))
         }
-        menu("Правка") { m in
-            own(m, "Вернуть из Корзины", #selector(putBack), "z")
+        menu(L("Edit")) { m in
+            own(m, L("Put Back from Trash"), #selector(putBack), "z")
             m.addItem(.separator())
-            m.addItem(withTitle: "Вырезать", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-            m.addItem(withTitle: "Скопировать", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-            m.addItem(withTitle: "Вставить", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-            m.addItem(withTitle: "Выбрать всё", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+            m.addItem(withTitle: L("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+            m.addItem(withTitle: L("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+            m.addItem(withTitle: L("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+            m.addItem(withTitle: L("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         }
-        menu("Вид") { m in
-            own(m, "Крупнее", #selector(zoomIn), "=")
-            own(m, "Мельче", #selector(zoomOut), "-")
-            own(m, "Вся карта", #selector(zoomAll), "0")
+        menu(L("View")) { m in
+            own(m, L("Zoom In"), #selector(zoomIn), "=")
+            own(m, L("Zoom Out"), #selector(zoomOut), "-")
+            own(m, L("Whole Map"), #selector(zoomAll), "0")
             m.addItem(.separator())
-            own(m, "Скрыть список", #selector(toggleList), "l", [.command, .option])
-            own(m, "Проверить диск заново", #selector(scan), "r")
+            own(m, L("Hide List"), #selector(toggleList), "l", [.command, .option])
+            own(m, L("Read the Disk Again"), #selector(scan), "r")
         }
-        menu("Переход") { m in
-            own(m, "Внутрь папки", #selector(goIn), "\u{F701}")
-            own(m, "Наверх", #selector(goUp), "\u{F700}")
-            own(m, "Назад", #selector(goBack), "[")
+        menu(L("Go")) { m in
+            own(m, L("Into Folder"), #selector(goIn), "\u{F701}")
+            own(m, L("Up"), #selector(goUp), "\u{F700}")
+            own(m, L("Back"), #selector(goBack), "[")
         }
-        menu("Окно") { m in
-            own(m, "Карта", #selector(showMap), "1")
-            m.addItem(withTitle: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        menu(L("Window")) { m in
+            own(m, L("Map"), #selector(showMap), "1")
+            m.addItem(withTitle: L("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
             NSApplication.shared.windowsMenu = m
         }
         return main

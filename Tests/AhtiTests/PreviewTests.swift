@@ -22,7 +22,7 @@ import Testing
         try await list(m, out, "whole")
         try await draw(m, out, "narrow", CGSize(width: 860, height: 560))
         try await looks(m, out)
-        for (n, name) in ["Эмуляторы Android", "Симуляторы Xcode", "Системы симуляторов", "Steam"].enumerated() {
+        for (n, name) in ["Android emulators", "Xcode simulators", "Simulator systems", "Steam"].enumerated() {
             guard let it = m.level.items.first(where: { $0.name == name }) else { continue }
             await m.enter(it)
             m.level.items.prefix(1).forEach(m.toggle)
@@ -55,7 +55,7 @@ import Testing
         }, key: { "" })
         m.level.items = try names.enumerated().map { n, name in
             var it = try h.item("Library/Caches/\(name)")
-            it.name = name; it.what = "Кэш"; it.bytes = UInt64(9 - n) * 1_100_000_000; it.frees = it.bytes; it.idle = 200 + n * 90
+            it.name = name; it.what = "Cache"; it.bytes = UInt64(9 - n) * 1_100_000_000; it.frees = it.bytes; it.idle = 200 + n * 90
             return it
         }
         let work = Task { await m.sweep() }
@@ -71,7 +71,7 @@ import Testing
         let store = theme(false), prefs = AgentChatPreferences(defaults: defaults, defaultAgent: .codex)
         try await draw(SettingsView(theme: store, preferences: prefs, asksAgent: false), out, "settings", CGSize(width: 480, height: 1000), dark: false)
         let h = try Home(), adviser = Adviser(model: Model(places: h.places, remover: h.remover, key: { "" }), preferences: prefs, folder: h.dir.url) { throw CancellationError() }
-        try await draw(AgentChatView(session: adviser.session, agent: "Codex", intro: Adviser.intro, emptyTitle: "Что разобрать?", starters: Adviser.starters, tokens: store.tokens)
+        try await draw(AgentChatView(session: adviser.session, agent: "Codex", intro: Adviser.intro, emptyTitle: "What shall we sort out?", starters: Adviser.starters, tokens: store.tokens)
             .themedSurface(store), out, "chat", CGSize(width: 480, height: 580), dark: false)
     }
 
@@ -80,12 +80,12 @@ import Testing
         let env = ProcessInfo.processInfo.environment
         guard let out = env["BOBUKKIT_PREVIEW_DIR"], env["AHTI_HOME"] == nil else { return }
         let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" })
-        let all: [(String, Care, String, Double, Int)] = [("Xcode", .app, "Программа", 14, 240), ("DerivedData", .regen, "Сборки Xcode", 38, 210), ("Docker", .own, "Образы и тома", 64, 95),
-            ("Эмуляторы Android", .regen, "Эмуляторы", 27, 400), ("uv", .regen, "Кэш Python", 9.4, 30), ("ollama", .regen, "Модели", 52, 310), ("Отпуск 2023.mov", .own, "Видео", 8.1, 900),
-            ("npm", .regen, "Кэш Node", 3.2, 60), ("GarageBand", .app, "Программа", 2.4, 1000), ("target", .regen, "Сборка Rust", 6.6, 220), ("com.acme.render", .unknown, "Папка", 5.2, 330),
-            ("Старый проект", .own, "Проект", 1.9, 640), ("Homebrew", .regen, "Кэш", 1.4, 15), ("Figma", .app, "Программа", 1.1, 3), ("node_modules", .regen, "Пакеты", 1.2, 480), (".zcache", .unknown, "Папка", 2.8, 700)]
+        let all: [(String, Care, String, Double, Int)] = [("Xcode", .app, "App", 14, 240), ("DerivedData", .regen, "Xcode builds", 38, 210), ("Docker", .own, "Images and volumes", 64, 95),
+            ("Android emulators", .regen, "Emulators", 27, 400), ("uv", .regen, "Python cache", 9.4, 30), ("ollama", .regen, "Models", 52, 310), ("Holiday 2023.mov", .own, "Video", 8.1, 900),
+            ("npm", .regen, "Node cache", 3.2, 60), ("GarageBand", .app, "App", 2.4, 1000), ("target", .regen, "Rust build", 6.6, 220), ("com.acme.render", .unknown, "Folder", 5.2, 330),
+            ("Old project", .own, "Project", 1.9, 640), ("Homebrew", .regen, "Cache", 1.4, 15), ("Figma", .app, "App", 1.1, 3), ("node_modules", .regen, "Packages", 1.2, 480), (".zcache", .unknown, "Folder", 2.8, 700)]
         m.level.items = all.map { name, care, what, gb, idle in
-            var it = Item(name: name, path: "\(h.places.home)/\(name)", what: what, after: "Скачается или соберётся заново.", care: care, bytes: UInt64(gb * 1e9))
+            var it = Item(name: name, path: "\(h.places.home)/\(name)", what: what, after: "Downloads or builds again.", care: care, bytes: UInt64(gb * 1e9))
             it.idle = idle; it.by = care == .app ? .opened : .changed; it.folder = true; it.opens = care != .app
             return it
         }.sorted { $0.bytes > $1.bytes }
@@ -97,11 +97,11 @@ import Testing
 
     func looks(_ m: Model, _ out: String) async throws {
         m.take(Dictionary(m.level.listed.prefix(4).enumerated().map { n, it in
-            (it.id, Advice(kind: n == 1 ? .own : .cache, drop: n != 1, why: n == 1 ? "похоже на рабочий проект" : "создастся заново при сборке", by: "Codex")) }) { a, _ in a })
+            (it.id, Advice(kind: n == 1 ? .own : .cache, drop: n != 1, why: n == 1 ? "looks like a project in work" : "the next build makes it again", by: "Codex")) }) { a, _ in a })
         try await draw(m, out, "advice")
         // Young things that the person told the agent to remove.
         let young = m.level.items.filter { !m.level.isInside($0) && $0.care != .app }.prefix(3)
-        m.take(Dictionary(uniqueKeysWithValues: young.map { ($0.id, Advice(kind: .cache, drop: false, why: "старая сборка", by: "Codex", asked: true)) }))
+        m.take(Dictionary(uniqueKeysWithValues: young.map { ($0.id, Advice(kind: .cache, drop: false, why: "an old build", by: "Codex", asked: true)) }))
         m.choose(Dictionary(uniqueKeysWithValues: young.map { ($0.id, true) }))
         try await draw(m, out, "chosen")
         try await draw(ThingRowsPreview(), out, "git", CGSize(width: 364, height: 420), dark: false)
@@ -130,7 +130,7 @@ import Testing
             let rows: [(String, GitState)] = [("wave1-apple", w), ("wave1-server", d), ("old", p), ("site", q)]
             return VStack(spacing: 0) {
                 ForEach(rows, id: \.0) { name, s in
-                    let it = Item(name: name, path: "/h/\(name)", what: "Папка", care: .own, bytes: 6_100_000_000)
+                    let it = Item(name: name, path: "/h/\(name)", what: "Folder", care: .own, bytes: 6_100_000_000)
                     ThingRow(item: it, marked: s.risks().isEmpty, locked: false, git: s.text(), unsaved: !s.risks().isEmpty, toggle: {}, enter: {})
                 }
             }

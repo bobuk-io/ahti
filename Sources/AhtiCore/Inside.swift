@@ -65,13 +65,13 @@ private func inherit(_ parent: Item, _ own: Rule, _ kid: Big) -> Rule? {
     if own.how == .hide { return nil }
     if own.care == .regen, own.how == .unit { return own }
     if parent.care != .regen, own.how != .open { return own }
-    return Rule(how: .unit, care: parent.care, what: parent.care == .regen ? parent.what : kid.dir ? "Папка" : "Файл", after: parent.after,
+    return Rule(how: .unit, care: parent.care, what: parent.care == .regen ? parent.what : kid.dir ? L("Folder") : L("File"), after: parent.after,
                 symbol: kid.dir ? "folder" : "doc", quiet: parent.quiet)
 }
 
 private func name(_ leaf: String, _ path: String) -> String {
     if path.contains("/Xcode/DerivedData/") { return Shelf.project(leaf) }
-    if path.hasSuffix("/.npm/\(leaf)"), let name = ["_cacache": "Скачанные пакеты", "_npx": "Программы npx", "_logs": "Журналы npm"][leaf] { return name }
+    if path.hasSuffix("/.npm/\(leaf)"), let name = ["_cacache": L("Downloaded packages"), "_npx": L("npx programs"), "_logs": L("npm logs")][leaf] { return name }
     return leaf.hasSuffix(".app") ? String(leaf.dropLast(4)) : leaf
 }
 
@@ -121,9 +121,9 @@ public enum UvCache {
         }
         if progress.stopped { return nil }
         var out = Inside(bytes: whole.bytes, ties: whole.ties, tool: .uv)
-        out.rest = "Служебное"
+        out.rest = L("Service files")
         out.keep(sum.map { package, v in
-            var it = Item(name: package, path: item.path, what: "Пакет Python", symbol: "shippingbox", after: "uv скачает его снова, когда понадобится.", care: .regen, bytes: v.bytes)
+            var it = Item(name: package, path: item.path, what: L("Python package"), symbol: "shippingbox", after: L("uv downloads it again when needed."), care: .regen, bytes: v.bytes)
             it.share(v.ties)
             it.quiet = true
             it.idle = days(now, v.newest)

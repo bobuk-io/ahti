@@ -10,16 +10,16 @@ public enum Named {
         var path = said.trimmingCharacters(in: .whitespacesAndNewlines)
         if path.hasPrefix("~/") { path = places.home + path.dropFirst(1) }
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
-        guard path.hasPrefix("/"), !path.contains("\0"), !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return .no("Непонятный путь") }
+        guard path.hasPrefix("/"), !path.contains("\0"), !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return .no(L("Unclear path")) }
         // The rules first: a private place does not even tell whether it is there.
-        if let rel = places.rel(path), !Rules.mayRemove(rel) { return .no("Эту папку Ahti не трогает") }
+        if let rel = places.rel(path), !Rules.mayRemove(rel) { return .no(L("Ahti does not touch this folder")) }
         var st = stat()
-        guard lstat(path, &st) == 0 else { return .no("Не найдено") }
-        if st.st_mode & S_IFMT == S_IFLNK { return .no("Это ссылка") }
+        guard lstat(path, &st) == 0 else { return .no(L("Not found")) }
+        if st.st_mode & S_IFMT == S_IFLNK { return .no(L("This is a link")) }
         // The disk does not mind "github" for "GitHub", but the map compares paths letter by letter.
-        guard let real = canonical(path), let home = canonical(places.home) else { return .no("Не найдено") }
+        guard let real = canonical(path), let home = canonical(places.home) else { return .no(L("Not found")) }
         let exact = real.hasPrefix(home + "/") ? places.home + real.dropFirst(home.count) : real
-        guard exact.precomposedStringWithCanonicalMapping.lowercased() == path.precomposedStringWithCanonicalMapping.lowercased() else { return .no("Путь ведёт через ссылку") }
+        guard exact.precomposedStringWithCanonicalMapping.lowercased() == path.precomposedStringWithCanonicalMapping.lowercased() else { return .no(L("The path leads through a link")) }
         var it = Item(name: "", path: exact, care: .own, bytes: 0)
         (it.dev, it.ino) = (st.st_dev, st.st_ino)
         // Whatever could not be removed anyway has no place in the list.
@@ -47,7 +47,7 @@ public enum Named {
         let beside = ((try? FileManager.default.contentsOfDirectory(atPath: parent)) ?? []).reduce(into: Marks()) { $0.formUnion(.of($1)) }
         var rule = places.rel(path).map { Rules.home($0, dir: big.dir, beside: beside, inside: big.marks) } ?? Rules.application(name, top: false)
         if rule.how == .hide { return nil }
-        if rule.how == .open { rule = Rules.own("Папка", "Файлы пропадут, если других копий нет.", "folder") }
+        if rule.how == .open { rule = Rules.own(L("Folder"), L("The files are lost if there are no other copies."), "folder") }
         var it = Item(big, path: path, rule: rule, now: now)
         it.tied = ties
         it.nameBackup(now: now)

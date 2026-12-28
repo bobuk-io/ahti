@@ -7,9 +7,9 @@ public struct Jev: Sendable {
     public enum Failure: Error { case noKey, noAnswer, badAnswer
         public var text: String {
             switch self {
-            case .noKey: "Нет ключа Jev. Добавьте его в настройках."
-            case .noAnswer: "Jev не ответил. Попробуйте позже."
-            case .badAnswer: "Jev ответил непонятно."
+            case .noKey: L("No Jev key. Add it in Settings.")
+            case .noAnswer: L("Jev did not answer. Try again later.")
+            case .badAnswer: L("The answer of Jev was not clear.")
             }
         }
     }
@@ -74,9 +74,9 @@ public struct Jev: Sendable {
             let p = a.probabilities[a.choice] ?? 0
             // Doubt counts as the person's own data: "mixed" and "app_data" are added up.
             let mine = (a.probabilities["app_data"] ?? 0) + (a.probabilities["mixed"] ?? 0)
-            if a.choice == "cache", p >= sure { (it.care, it.what, it.after) = (.regen, "Похоже на кэш", "Так считает Jev. Скорее всего, создастся заново.") }
-            else if a.choice == "download", p >= sure { (it.care, it.what, it.after) = (.regen, "Похоже на скачанное", "Так считает Jev. Скорее всего, скачается снова.") }
-            else if mine >= sure { (it.care, it.what, it.after) = (.own, "Похоже на личные данные", "Так считает Jev. Внутри могут быть настройки, сохранения или проекты.") }
+            if a.choice == "cache", p >= sure { (it.care, it.what, it.after) = (.regen, L("Looks like a cache"), L("Jev thinks so. Most likely it is made again.")) }
+            else if a.choice == "download", p >= sure { (it.care, it.what, it.after) = (.regen, L("Looks like a download"), L("Jev thinks so. Most likely it downloads again.")) }
+            else if mine >= sure { (it.care, it.what, it.after) = (.own, L("Looks like personal data"), L("Jev thinks so. There may be settings, saves or projects inside.")) }
             else { return old }
             it.jev = true
             return it

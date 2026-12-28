@@ -8,7 +8,7 @@ two commits that exist nowhere else.
 It puts everything big on one map, size against time without use, says in words what each thing is and what
 happens if it goes, and moves what you choose to the Trash.
 
-**macOS 14 or later · Apple silicon and Intel · 0BSD.** The interface is in Russian for now.
+**macOS 14 or later · Apple silicon and Intel · 0BSD.** In English, Russian and Ukrainian.
 
 ## Install
 
@@ -57,7 +57,7 @@ Double-click a folder and it opens into parts with names, not into files:
 
 1. Open Ahti. The map comes after the first reading of the disk; what is slow to learn follows.
 2. Drag the amber corner, or pick a size and an age above the map. Everything beyond it goes into the list.
-3. Look at what is marked, look inside folders, press **Убрать в Корзину**. Cmd-Z brings things back.
+3. Look at what is marked, look inside folders, press **Move to Trash**. Cmd-Z brings things back.
 
 | Keys | |
 | --- | --- |
@@ -105,7 +105,7 @@ name, the name of the folder above and up to twelve names inside. The key is set
 ## Privacy
 
 Ahti has no account, no analytics and no server. By itself it sends nothing. The network is used only on your click: the chat
-agent through your account with it, Jev, and "Check with the git server" (`git ls-remote`). The Jev key is kept in
+agent through your account with it, Jev, and "Check with the git Server" (`git ls-remote`). The Jev key is kept in
 Keychain. See [SECURITY.md](SECURITY.md).
 
 ## Remove Ahti

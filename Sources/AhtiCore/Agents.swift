@@ -41,7 +41,7 @@ struct Agent: Sendable {
 
     // MARK: The table
 
-    private static func talks(_ at: String..., by: Sorting = .month, title: String = "Разговоры") -> Part { Part(at: at, title: title, kind: .talks, by: by) }
+    private static func talks(_ at: String..., by: Sorting = .month, title: String = L("Chats")) -> Part { Part(at: at, title: title, kind: .talks, by: by) }
     private static func part(_ kind: Kind, _ title: String, _ at: String..., by: Sorting = .whole) -> Part { Part(at: at, title: title, kind: kind, by: by) }
     private static func versions(_ title: String, _ at: String..., uses: [String] = [], links: String? = nil) -> Part {
         Part(at: at, title: title, kind: .versions, by: .each, uses: uses, links: links)
@@ -51,58 +51,58 @@ struct Agent: Sendable {
     // code.claude.com/docs/en/claude-directory
     private static let claude = [
         talks("projects/*/\(uuid)", by: .project),
-        part(.undo, "Копии файлов для отката", "file-history"),
-        part(.made, "Планы", "plans"),
-        part(.made, "Вставленный текст и вложения", "paste-cache", "uploads"),
-        part(.addons, "Убранные навыки и плагины", "plugins/.trash", "skills/.trash"),
-        part(.logs, "Журналы", "debug", "logs", "child-logs"),
-        part(.cache, "Временное", "cache", "shell-snapshots", "image-cache", "todos", "statsig"),
+        part(.undo, L("File copies for undo"), "file-history"),
+        part(.made, L("Plans"), "plans"),
+        part(.made, L("Pasted text and attachments"), "paste-cache", "uploads"),
+        part(.addons, L("Removed skills and plugins"), "plugins/.trash", "skills/.trash"),
+        part(.logs, L("Logs"), "debug", "logs", "child-logs"),
+        part(.cache, L("Temporary files"), "cache", "shell-snapshots", "image-cache", "todos", "statsig"),
     ]
     // developers.openai.com/codex: config-advanced, app/worktrees. `logs_2.sqlite` is a journal, not the history.
     private static let codex = [
         talks("sessions/*/*", "sessions/rollout-*"),
-        talks("archived_sessions/rollout-*", title: "Архив разговоров"),
-        part(.pictures, "Картинки", "generated_images/*", by: .month),
-        part(.made, "Вложения", "attachments"),
-        part(.trees, "Рабочее дерево", "worktrees/*/*", by: .each),
+        talks("archived_sessions/rollout-*", title: L("Archived chats")),
+        part(.pictures, L("Pictures"), "generated_images/*", by: .month),
+        part(.made, L("Attachments"), "attachments"),
+        part(.trees, L("Worktree"), "worktrees/*/*", by: .each),
         versions("Codex", "packages/standalone/releases/*", uses: ["packages/standalone/current"]),
-        versions("Служба Codex", "packages/app-server-daemon/releases/*", uses: ["packages/app-server-daemon/current"]),
-        part(.logs, "Журналы", "log", "logs_*.sqlite*"),
-        part(.cache, "Временное", "cache", ".tmp", "tmp", "shell_snapshots"),
+        versions(L("Codex service"), "packages/app-server-daemon/releases/*", uses: ["packages/app-server-daemon/current"]),
+        part(.logs, L("Logs"), "log", "logs_*.sqlite*"),
+        part(.cache, L("Temporary files"), "cache", ".tmp", "tmp", "shell_snapshots"),
     ]
     // geminicli.com/docs/cli/session-management, antigravity.google/docs/cli-conversations
     private static let gemini = [
-        talks("antigravity-cli/conversations/*", title: "agy: разговоры"),
-        part(.made, "agy: планы, отчёты и картинки", "antigravity-cli/brain/*", by: .month),
-        part(.made, "agy: копии до сжатия", "antigravity-cli/conversations_precompact"),
-        part(.logs, "agy: журналы", "antigravity-cli/log", "antigravity-cli/crashes"),
-        talks("antigravity/conversations/*", title: "Antigravity: разговоры"),
-        part(.made, "Antigravity: планы и отчёты", "antigravity/brain/*", by: .month),
-        part(.made, "Antigravity: записи браузера", "antigravity/browser_recordings"),
-        talks("tmp/*", title: "Gemini CLI: разговоры"),
-        part(.undo, "Gemini CLI: копии файлов для отката", "history"),
+        talks("antigravity-cli/conversations/*", title: L("agy: chats")),
+        part(.made, L("agy: plans, reports and pictures"), "antigravity-cli/brain/*", by: .month),
+        part(.made, L("agy: copies before compaction"), "antigravity-cli/conversations_precompact"),
+        part(.logs, L("agy: logs"), "antigravity-cli/log", "antigravity-cli/crashes"),
+        talks("antigravity/conversations/*", title: L("Antigravity: chats")),
+        part(.made, L("Antigravity: plans and reports"), "antigravity/brain/*", by: .month),
+        part(.made, L("Antigravity: browser recordings"), "antigravity/browser_recordings"),
+        talks("tmp/*", title: L("Gemini CLI: chats")),
+        part(.undo, L("Gemini CLI: file copies for undo"), "history"),
     ]
     // The docs of @earendil-works/pi-coding-agent: sessions, packages. omp keeps its files the same way.
     private static let pi = [
         talks("agent/sessions/*/*", by: .project),
-        part(.pictures, "Картинки", "agent/generated-images"),
-        part(.addons, "Дополнения", "agent/npm", "agent/git"),
+        part(.pictures, L("Pictures"), "agent/generated-images"),
+        part(.addons, L("Add-ons"), "agent/npm", "agent/git"),
         versions("pi", "agent/install/releases/*", uses: ["agent/install/current-version"]),
-        part(.cache, "Кэш", "agent/cache"),
+        part(.cache, L("Cache"), "agent/cache"),
     ]
-    private static let openclaw = [talks("agents/*/sessions/*"), part(.logs, "Журналы", "logs")]
+    private static let openclaw = [talks("agents/*/sessions/*"), part(.logs, L("Logs"), "logs")]
     private static let opencode = [
-        part(.undo, "Копии файлов для отката", "snapshot"),
-        part(.made, "Длинный вывод команд", "tool-output"),
-        part(.trees, "Рабочее дерево", "worktree/*/*", by: .each),
-        part(.addons, "Языковые серверы", "bin"),
-        part(.logs, "Журналы", "log"),
+        part(.undo, L("File copies for undo"), "snapshot"),
+        part(.made, L("Long command output"), "tool-output"),
+        part(.trees, L("Worktree"), "worktree/*/*", by: .each),
+        part(.addons, L("Language servers"), "bin"),
+        part(.logs, L("Logs"), "log"),
     ]
     private static let vscode = [
         talks("tasks/*"),
-        part(.undo, "Копии файлов для отката", "checkpoints"),
-        part(.addons, "Браузер для агента", "puppeteer"),
-        part(.cache, "Кэш и указатель кода", "cache", "vector"),
+        part(.undo, L("File copies for undo"), "checkpoints"),
+        part(.addons, L("Browser for the agent"), "puppeteer"),
+        part(.cache, L("Cache and code index"), "cache", "vector"),
     ]
 
     static let all: [Agent] = [
@@ -114,7 +114,7 @@ struct Agent: Sendable {
         ], program: true),
         Agent(name: "Codex", home: ".codex", parts: codex),
         Agent(name: "Codex", home: ".codex-*", parts: codex),
-        Agent(name: "Gemini и Antigravity", home: ".gemini", parts: gemini),
+        Agent(name: L("Gemini and Antigravity"), home: ".gemini", parts: gemini),
         Agent(name: "pi", home: ".pi", parts: pi),
         Agent(name: "omp", home: ".omp", parts: pi),
         // opencode.ai/docs/troubleshooting
@@ -122,49 +122,49 @@ struct Agent: Sendable {
         Agent(name: "MiMo Code", home: ".local/share/mimocode", parts: opencode),
         // docs.github.com: cli-config-dir-reference
         Agent(name: "GitHub Copilot CLI", home: ".copilot", parts: [
-            talks("session-state/*"), versions("Copilot CLI", "pkg/universal/*"), part(.logs, "Журналы", "logs"),
+            talks("session-state/*"), versions("Copilot CLI", "pkg/universal/*"), part(.logs, L("Logs"), "logs"),
         ]),
         Agent(name: "Cursor", home: ".cursor", parts: [
-            talks("projects/*/agent-transcripts", by: .project), talks("chats/*/*", title: "Разговоры в терминале"),
-            part(.trees, "Рабочее дерево", "worktrees/*/*", by: .each), part(.addons, "Расширения", "extensions"),
+            talks("projects/*/agent-transcripts", by: .project), talks("chats/*/*", title: L("Chats in the terminal")),
+            part(.trees, L("Worktree"), "worktrees/*/*", by: .each), part(.addons, L("Extensions"), "extensions"),
         ]),
         Agent(name: "Cursor Agent", home: ".local/share/cursor-agent", parts: [
             versions("Cursor Agent", "versions/*", uses: ["~/.local/bin/cursor-agent", "~/.local/bin/agent"]),
         ], program: true),
         // docs.windsurf.com: troubleshooting, cascade/memories
-        Agent(name: "Windsurf, разговоры", home: ".codeium", parts: [
-            talks("windsurf/cascade/*"), part(.made, "Черновики разговоров", "windsurf/implicit"),
+        Agent(name: L("Windsurf, chats"), home: ".codeium", parts: [
+            talks("windsurf/cascade/*"), part(.made, L("Drafts of chats"), "windsurf/implicit"),
         ]),
-        Agent(name: "Windsurf, расширения", home: ".windsurf", parts: [part(.addons, "Расширения", "extensions")]),
+        Agent(name: L("Windsurf, extensions"), home: ".windsurf", parts: [part(.addons, L("Extensions"), "extensions")]),
         Agent(name: "Grok", home: ".grok", parts: [
             talks("sessions/*/*", by: .project), versions("Grok", "downloads/grok-*", uses: ["bin/grok", "bin/agent"]),
         ]),
         // kimi.com/code/docs: data-locations
         Agent(name: "Kimi Code", home: ".kimi-code", parts: [
-            talks("sessions/*/*"), part(.trees, "Рабочее дерево", "worktrees/*/*", by: .each),
-            part(.addons, "Утилиты rg и fd", "bin"), part(.logs, "Журналы", "logs"),
+            talks("sessions/*/*"), part(.trees, L("Worktree"), "worktrees/*/*", by: .each),
+            part(.addons, L("The tools rg and fd"), "bin"), part(.logs, L("Logs"), "logs"),
         ]),
-        Agent(name: "Kimi CLI", home: ".kimi", parts: [talks("sessions/*/*"), part(.logs, "Журналы", "logs")]),
-        Agent(name: "Qwen Code", home: ".qwen", parts: [talks("projects/*/chats", by: .project), part(.made, "Временное разговоров", "tmp/*", by: .month)]),
-        Agent(name: "Factory Droid", home: ".factory", parts: [talks("sessions/*/*", "projects/*/*", by: .project), part(.logs, "Журналы", "logs")]),
+        Agent(name: "Kimi CLI", home: ".kimi", parts: [talks("sessions/*/*"), part(.logs, L("Logs"), "logs")]),
+        Agent(name: "Qwen Code", home: ".qwen", parts: [talks("projects/*/chats", by: .project), part(.made, L("Temporary files of chats"), "tmp/*", by: .month)]),
+        Agent(name: "Factory Droid", home: ".factory", parts: [talks("sessions/*/*", "projects/*/*", by: .project), part(.logs, L("Logs"), "logs")]),
         Agent(name: "Command Code", home: ".commandcode", parts: [talks("projects/*/*", by: .project)]),
         Agent(name: "Kiro", home: ".kiro", parts: [talks("sessions/*/*")]),
         Agent(name: "Mistral Vibe", home: ".vibe", parts: [talks("logs/session/*")]),
         Agent(name: "Amp", home: ".local/share/amp", parts: [talks("threads/*")]),
-        Agent(name: "Goose", home: ".local/state/goose", parts: [part(.logs, "Журналы", "logs")]),
+        Agent(name: "Goose", home: ".local/state/goose", parts: [part(.logs, L("Logs"), "logs")]),
         Agent(name: "OpenHands", home: ".openhands", parts: [talks("conversations/*")]),
-        Agent(name: "Continue", home: ".continue", parts: [talks("sessions/*"), part(.cache, "Указатель кода", "index"), part(.logs, "Журналы", "logs")]),
-        Agent(name: "Cline", home: ".cline", parts: [talks("data/tasks/*", "data/sessions/*"), part(.cache, "Кэш", "data/cache")]),
+        Agent(name: "Continue", home: ".continue", parts: [talks("sessions/*"), part(.cache, L("Code index"), "index"), part(.logs, L("Logs"), "logs")]),
+        Agent(name: "Cline", home: ".cline", parts: [talks("data/tasks/*", "data/sessions/*"), part(.cache, L("Cache"), "data/cache")]),
         // crates/paths in the source of Zed
         Agent(name: "Zed", home: "Library/Application Support/Zed", parts: [
-            part(.addons, "Агенты", "external_agents"), part(.addons, "Языковые серверы", "languages"), part(.addons, "Отладчики", "debug_adapters"),
-            part(.addons, "Node.js, Prettier и Copilot", "node", "prettier", "copilot"), part(.addons, "Серверы для удалённой работы", "remote_servers"),
-            part(.logs, "Журналы зависаний", "hang_traces"),
+            part(.addons, L("Agents"), "external_agents"), part(.addons, L("Language servers"), "languages"), part(.addons, L("Debuggers"), "debug_adapters"),
+            part(.addons, L("Node.js, Prettier and Copilot"), "node", "prettier", "copilot"), part(.addons, L("Servers for remote work"), "remote_servers"),
+            part(.logs, L("Hang reports"), "hang_traces"),
         ]),
     ] + [".openclaw", ".clawdbot", ".moltbot", ".moldbot"].map { Agent(name: "OpenClaw", home: $0, parts: openclaw) }
         + ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf"].flatMap { editor in
             [("saoudrizwan.claude-dev", "Cline"), ("rooveterinaryinc.roo-cline", "Roo Code"), ("kilocode.kilo-code", "Kilo Code")].map {
-                Agent(name: "\($0.1) в \(editor == "Code" ? "VS Code" : editor)", home: "Library/Application Support/\(editor)/User/globalStorage/\($0.0)", parts: vscode)
+                Agent(name: L("\($0.1) in \(editor == "Code" ? "VS Code" : editor)"), home: "Library/Application Support/\(editor)/User/globalStorage/\($0.0)", parts: vscode)
             }
         }
 
@@ -203,13 +203,13 @@ struct Agent: Sendable {
 
     /// The folder as a whole, for an agent that is no longer in use.
     var whole: Rule {
-        program ? Rules.own("Программа \(name)", "Агент не запустится, пока вы не поставите его снова.", "terminal")
-            : Rules.own("Папка агента", "Пропадут разговоры, настройки, память и вход. Внутри можно выбрать лишнее.", "bubble.left.and.text.bubble.right")
+        program ? Rules.own(L("The program \(name)"), L("The agent does not start until you install it again."), "terminal")
+            : Rules.own(L("Folder of an agent"), L("Chats, settings, memory and the login are lost. Look inside to choose what is not needed."), "bubble.left.and.text.bubble.right")
     }
 
     /// The name on the map: a second folder of the same agent says which one it is.
     static func title(_ path: String) -> String? {
-        for a in all where !a.home.contains("*") && path.hasSuffix("/" + a.home) { return a.program ? "\(a.name), программа" : a.name }
+        for a in all where !a.home.contains("*") && path.hasSuffix("/" + a.home) { return a.program ? L("\(a.name), program") : a.name }
         guard let last = steps(path).last, !strangers.contains(last) else { return nil }
         for a in all where a.home.hasSuffix("-*") && last.hasPrefix(a.home.dropLast()) { return "\(a.name), \(last.dropFirst(a.home.count - 1))" }
         return nil
@@ -219,15 +219,15 @@ struct Agent: Sendable {
 extension Agent.Kind {
     var rule: Rule {
         switch self {
-        case .talks: Rules.own("Разговоры с агентом", "К ним нельзя будет вернуться.", "bubble.left.and.bubble.right")
-        case .undo: Rules.own("История правок", "В старых разговорах нельзя будет откатить правки агента.", "arrow.uturn.backward")
-        case .pictures: Rules.own("Картинки от агента", "Пропадут, если вы их никуда не скопировали.", "photo")
-        case .made: Rules.own("Файлы из разговоров", "Пропадут, если вы их никуда не скопировали.", "doc.richtext")
-        case .cache: Rules.regen("Кэш агента", "Создастся заново.", "folder")
-        case .logs: Rules.regen("Журналы агента", "Старые записи больше не понадобятся.", "doc.text")
-        case .addons: Rules.regen("Дополнения", "Скачаются заново.", "puzzlepiece.extension", quiet: true)
-        case .versions: Rules.regen("Старая версия", "Новая уже стоит. Эту при нужде можно скачать снова.", "shippingbox", quiet: true)
-        case .trees: Rules.own("Рабочее дерево git", "Пропадёт всё, что не сохранено в git.", "arrow.triangle.branch")
+        case .talks: Rules.own(L("Chats with an agent"), L("You cannot go back to them."), "bubble.left.and.bubble.right")
+        case .undo: Rules.own(L("History of edits"), L("In old chats the agent's edits can no longer be undone."), "arrow.uturn.backward")
+        case .pictures: Rules.own(L("Pictures from an agent"), L("Lost if you have not copied them anywhere."), "photo")
+        case .made: Rules.own(L("Files from chats"), L("Lost if you have not copied them anywhere."), "doc.richtext")
+        case .cache: Rules.regen(L("Agent cache"), L("Made again when needed."), "folder")
+        case .logs: Rules.regen(L("Agent logs"), L("Old records are no longer needed."), "doc.text")
+        case .addons: Rules.regen(L("Add-ons"), L("They download again."), "puzzlepiece.extension", quiet: true)
+        case .versions: Rules.regen(L("Old version"), L("A newer one is installed. This one can be downloaded again."), "shippingbox", quiet: true)
+        case .trees: Rules.own(L("git worktree"), L("Everything not saved in git is lost."), "arrow.triangle.branch")
         }
     }
 }
@@ -241,7 +241,7 @@ extension Agent {
     static func shelf(_ rel: String) -> Shelf? {
         guard let (a, root, below) = of(rel), below.isEmpty else { return nil }
         let depth = a.parts.flatMap(\.at).map { steps($0).count }.max() ?? 1
-        return Shelf(holds: { $0 == rel }, depth: depth, rule: a.whole, rest: a.program ? "Версия в работе" : "Настройки, вход, память и базы") { big, path in
+        return Shelf(holds: { $0 == rel }, depth: depth, rule: a.whole, rest: a.program ? L("Version in use") : L("Settings, login, memory and databases")) { big, path in
             let user = String(path.dropLast(root.count + 1))
             return a.parts.flatMap { a.things($0, big, path, user: user, now: Int(Date.now.timeIntervalSince1970)) }
         }
@@ -268,13 +268,13 @@ extension Agent {
             return groups { Self.steps($0.rel).dropLast().last ?? "" }.flatMap { name, list -> [Shelf.Found] in
                 let place = Self.place(name, home: user)
                 var rule = rule
-                rule.what = place.found ? "Разговоры о \(place.path)" : "Разговоры о папке \(place.name) в \(place.path), её там уже нет"
+                rule.what = place.found ? L("Chats about \(place.path)") : L("Chats about the folder \(place.name) in \(place.path), which is gone")
                 // One conversation is a file and a folder beside it, so they are judged together.
                 let ages = Dictionary(grouping: list) { $0.big.name.prefix { $0 != "." } }.values
                 let past = ages.filter { days(now, $0.map(\.big.newest).max() ?? 0) >= Self.old }.flatMap { $0 }
                 let live = ages.filter { days(now, $0.map(\.big.newest).max() ?? 0) < Self.old }.flatMap { $0 }
                 if past.isEmpty || live.isEmpty { return [Shelf.Found(title: place.name, parts: list, rule: rule)] }
-                return [Shelf.Found(title: place.name, parts: live, rule: rule), Shelf.Found(title: "\(place.name), старше месяца", parts: past, rule: rule)]
+                return [Shelf.Found(title: place.name, parts: live, rule: rule), Shelf.Found(title: L("\(place.name), older than a month"), parts: past, rule: rule)]
             }
         }
     }
@@ -290,7 +290,7 @@ extension Agent {
         return "\(c.year ?? 0)-\((c.month ?? 1) < 10 ? "0" : "")\(c.month ?? 1)"
     }
     static func words(_ month: String) -> String {
-        let names = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+        let names = [L("January"), L("February"), L("March"), L("April"), L("May"), L("June"), L("July"), L("August"), L("September"), L("October"), L("November"), L("December")]
         guard let n = Int(month.suffix(2)), names.indices.contains(n - 1) else { return month }
         return "\(names[n - 1]) \(month.prefix(4))"
     }
@@ -312,7 +312,7 @@ extension Agent {
         while top.first == "-" { top.removeFirst() }
         // pi closes the name with "--".
         if name.hasPrefix("--"), rest.hasSuffix("--") { rest = rest.dropLast(2) }
-        if rest == top { return ("Домашняя папка", "домашней папке", true) }
+        if rest == top { return (L("Home folder"), L("the home folder"), true) }
         guard rest.hasPrefix(top + "-") else { return (String(rest), String(rest), true) }
         rest = rest.dropFirst(top.count + 1)
         var looks = 400, last = (dir: home, rest: rest)
@@ -372,14 +372,14 @@ extension Agent {
     static func busy(_ path: String, _ places: Places, open: () -> [String: String]) -> String? {
         guard let rel = places.rel(path), let (a, root, below) = of(rel) else { return nil }
         let part = a.part(below)
-        if let part, part.kind == .versions, a.inUse(part, path, agent: "\(places.home)/\(root)", user: places.home) { return "Эта версия сейчас в работе" }
+        if let part, part.kind == .versions, a.inUse(part, path, agent: "\(places.home)/\(root)", user: places.home) { return L("This version is in use") }
         guard let real = canonical(path) else { return nil }
-        if let who = open().first(where: { $0.key == real || $0.key.hasPrefix(real + "/") })?.value { return "Сейчас открыто программой \(who), сначала закройте её" }
+        if let who = open().first(where: { $0.key == real || $0.key.hasPrefix(real + "/") })?.value { return L("\(who) has it open, close it first") }
         if below.isEmpty || part?.kind == .talks || part?.kind == .made {
             var st = stat()
             guard lstat(path, &st) == 0 else { return nil }
             let newest = st.st_mode & S_IFMT == S_IFDIR ? Walker(progress: Tally(), keep: .depth(0), ties: false).survey(path)?.newest ?? 0 : st.st_mtimespec.tv_sec
-            if Int(Date.now.timeIntervalSince1970) - newest < going { return "Агент писал сюда меньше часа назад, разговор ещё идёт" }
+            if Int(Date.now.timeIntervalSince1970) - newest < going { return L("The agent wrote here less than an hour ago, the chat still goes on") }
         }
         return nil
     }

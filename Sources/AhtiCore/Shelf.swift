@@ -37,8 +37,8 @@ struct Shelf: Sendable {
 
     static let steam = Shelf(
         holds: { $0 == "Library/Application Support/Steam" }, depth: 3,
-        rule: Rule(how: .unit, care: .app, what: "Игра Steam", after: "Скачается из Steam снова. Сохранения обычно в облаке, но у старых игр лежат прямо внутри.", symbol: "gamecontroller"),
-        rest: "Сам Steam", closes: .init(id: "com.valvesoftware.steam", name: "Steam")
+        rule: Rule(how: .unit, care: .app, what: L("Steam game"), after: L("Downloads again from Steam. Saves are usually in the cloud, but some old games keep them right here."), symbol: "gamecontroller"),
+        rest: L("Steam itself"), closes: .init(id: "com.valvesoftware.steam", name: "Steam")
     ) { big, path in
         guard let apps = big["steamapps"], let common = apps["common"] else { return [] }
         return apps.kids.compactMap { file in
@@ -61,11 +61,11 @@ struct Shelf: Sendable {
 
     static let minecraft = Shelf(
         holds: { $0 == "Library/Application Support/minecraft" }, depth: 2,
-        rule: Rules.regen("Файлы Minecraft", "Minecraft скачает их снова.", "gamecontroller"), rest: "Настройки и моды"
+        rule: Rules.regen(L("Minecraft files"), L("Minecraft downloads them again."), "gamecontroller"), rest: L("Settings and mods")
     ) { big, _ in
-        let again = ["assets": "Звуки и текстуры", "libraries": "Библиотеки", "versions": "Версии игры", "webcache2": "Кэш запускалки", "logs": "Журналы"]
+        let again = ["assets": L("Sounds and textures"), "libraries": L("Libraries"), "versions": L("Versions of the game"), "webcache2": L("Launcher cache"), "logs": L("Logs")]
         return big.kids.compactMap { k in again[k.name].map { Found(title: $0, parts: [(k.name, k)]) } }
-            + (big["saves"]?.kids ?? []).filter(\.dir).map { Found(title: $0.name, parts: [("saves/\($0.name)", $0)], rule: Rules.own("Мир Minecraft", "Мир пропадёт, если других копий нет.", "globe")) }
+            + (big["saves"]?.kids ?? []).filter(\.dir).map { Found(title: $0.name, parts: [("saves/\($0.name)", $0)], rule: Rules.own(L("Minecraft world"), L("The world is lost if there is no other copy."), "globe")) }
     }
 
     // MARK: Video
@@ -76,19 +76,19 @@ struct Shelf: Sendable {
 
     static let video = Shelf(
         holds: { isVideoLibrary($0) }, depth: 2,
-        rule: Rules.regen("Рендер", "Программа создаст его снова, когда откроете проект.", "film"), rest: "Оригиналы и проекты",
+        rule: Rules.regen(L("Render files"), L("The program makes them again when you open the project."), "film"), rest: L("Originals and projects"),
         closes: .init(id: "com.apple.FinalCut", name: "Final Cut Pro", more: ["com.apple.iMovieApp", "com.apple.FinalCutTrial"])
     ) { big, _ in
         big.below(2).filter { madeByVideoEditor.contains($0.big.name) && $0.big.dir }.map { rel, b in
             let event = rel.split(separator: "/")[0]
-            return b.name == "Render Files" ? Found(title: "\(event): рендер", parts: [(rel, b)])
-                : Found(title: "\(event): копии для монтажа", parts: [(rel, b)], rule: Rules.regen("Оптимизированные и прокси-копии", "Создаются снова из оригиналов.", "film"))
+            return b.name == "Render Files" ? Found(title: L("\(event): render files"), parts: [(rel, b)])
+                : Found(title: L("\(event): copies for editing"), parts: [(rel, b)], rule: Rules.regen(L("Optimized and proxy media"), L("Made again from the originals."), "film"))
         }
     }
 
     // MARK: Models
 
-    static let models = Rules.regen("Языковая модель", "Скачается заново.", "cpu", quiet: true)
+    static let models = Rules.regen(L("Language model"), L("Downloads again."), "cpu", quiet: true)
 
     static let lmStudio = Shelf(holds: { [".lmstudio/models", ".cache/lm-studio/models"].contains($0) }, depth: 2, rule: models) { big, _ in
         big.below(2).filter(\.big.dir).map { Found(title: $0.rel, parts: [$0]) }
@@ -97,8 +97,8 @@ struct Shelf: Sendable {
     /// Only while every repository keeps its own files; with the shared store `Tool.huggingFace` steps in.
     static let huggingFace = Shelf(holds: { $0 == ".cache/huggingface" }, depth: 2, rule: models) { big, _ in
         (big["hub"]?.kids ?? []).compactMap { k in Tool.repo(k.name).map { Found(title: $0.title, parts: [("hub/\(k.name)", k)]) } }
-            + (big["datasets"]?.kids ?? []).filter(\.dir).map { Found(title: $0.name.replacingOccurrences(of: "___", with: "/"), parts: [("datasets/\($0.name)", $0)], rule: Rules.regen("Подготовленный датасет", "Соберётся заново.", "tablecells", quiet: true)) }
-            + (big["xet"].map { [Found(title: "Кэш выгрузки", parts: [("xet", $0)], rule: Rules.regen("Кэш xet", "Создастся заново.", "folder"))] } ?? [])
+            + (big["datasets"]?.kids ?? []).filter(\.dir).map { Found(title: $0.name.replacingOccurrences(of: "___", with: "/"), parts: [("datasets/\($0.name)", $0)], rule: Rules.regen(L("Prepared dataset"), L("Builds again."), "tablecells", quiet: true)) }
+            + (big["xet"].map { [Found(title: L("Upload cache"), parts: [("xet", $0)], rule: Rules.regen(L("xet cache"), L("Made again when needed."), "folder"))] } ?? [])
     }
 
     // MARK: Packages
@@ -116,17 +116,17 @@ struct Shelf: Sendable {
     }
     static func leaf(_ rel: String) -> String { String(rel.split(separator: "/").last ?? "") }
 
-    static let cargo = Shelf(holds: { $0 == ".cargo/registry" }, depth: 3, rule: Rules.regen("Пакет Cargo", "Скачается заново при сборке.", "shippingbox"), rest: "Указатель") { big, _ in
+    static let cargo = Shelf(holds: { $0 == ".cargo/registry" }, depth: 3, rule: Rules.regen(L("Cargo package"), L("Downloads again with a build."), "shippingbox"), rest: L("Index")) { big, _ in
         grouped(big.below(3).filter { $0.rel.hasPrefix("cache/") || $0.rel.hasPrefix("src/") }.filter { !leaf($0.rel).hasPrefix(".") }) { rel in
             unversioned(leaf(rel).hasSuffix(".crate") ? String(leaf(rel).dropLast(6)) : leaf(rel))
         }
     }
 
-    static let cargoGit = Shelf(holds: { $0 == ".cargo/git" }, depth: 2, rule: Rules.regen("Пакет Cargo из git", "Скачается заново при сборке.", "shippingbox")) { big, _ in
+    static let cargoGit = Shelf(holds: { $0 == ".cargo/git" }, depth: 2, rule: Rules.regen(L("Cargo package from git"), L("Downloads again with a build."), "shippingbox")) { big, _ in
         grouped(big.below(2).filter(\.big.dir)) { rel in leaf(rel).replacing(/-[0-9a-f]{16}$/, with: "") }
     }
 
-    static let go = Shelf(holds: { $0 == "go/pkg/mod" }, depth: 9, rule: Rules.regen("Модуль Go", "Go скачает его снова, когда понадобится.", "shippingbox"), rest: "Указатель") { big, _ in
+    static let go = Shelf(holds: { $0 == "go/pkg/mod" }, depth: 9, rule: Rules.regen(L("Go module"), L("Go downloads it again when needed."), "shippingbox"), rest: L("Index")) { big, _ in
         var list: [(rel: String, big: Big)] = []
         func walk(_ b: Big, _ rel: String) {
             for k in b.kids where k.dir {
@@ -146,7 +146,7 @@ struct Shelf: Sendable {
         }
     }
 
-    static let bun = Shelf(holds: { $0 == ".bun/install/cache" }, depth: 2, rule: Rules.regen("Пакет Bun", "Bun скачает его снова.", "shippingbox"), rest: "Указатель") { big, _ in
+    static let bun = Shelf(holds: { $0 == ".bun/install/cache" }, depth: 2, rule: Rules.regen(L("Bun package"), L("Bun downloads it again."), "shippingbox"), rest: L("Index")) { big, _ in
         let list = big.kids.flatMap { k in k.name.hasPrefix("@") && k.dir ? k.kids.map { ("\(k.name)/\($0.name)", $0) } : [(k.name, k)] }.filter(\.1.dir)
         return grouped(list) { rel in
             let from = rel.hasPrefix("@") ? rel.index(after: rel.startIndex) : rel.startIndex
@@ -154,7 +154,7 @@ struct Shelf: Sendable {
         }
     }
 
-    static let maven = Shelf(holds: { $0 == ".m2/repository" }, depth: 12, rule: Rules.regen("Пакет Maven", "Скачается заново при сборке. Собранное и установленное только у вас пропадёт.", "shippingbox", quiet: true)) { big, _ in
+    static let maven = Shelf(holds: { $0 == ".m2/repository" }, depth: 12, rule: Rules.regen(L("Maven package"), L("Downloads again with a build. What you built and installed only here is lost."), "shippingbox", quiet: true)) { big, _ in
         var out: [Found] = []
         func walk(_ b: Big, _ rel: String) {
             // An artifact holds versions, and a version holds its description.
@@ -167,14 +167,14 @@ struct Shelf: Sendable {
         return out
     }
 
-    static let gradle = Shelf(holds: { $0 == ".gradle/caches" }, depth: 1, rule: Rules.regen("Кэш Gradle", "Создастся заново. Лучше, когда сборка не идёт.", "hammer")) { big, _ in
+    static let gradle = Shelf(holds: { $0 == ".gradle/caches" }, depth: 1, rule: Rules.regen(L("Gradle cache"), L("Made again. Better while no build runs."), "hammer")) { big, _ in
         big.kids.filter(\.dir).map { k in
-            let title = k.name.first?.isNumber == true ? "Кэш Gradle \(k.name)" : k.name.hasPrefix("modules-") ? "Библиотеки проектов" : k.name.hasPrefix("build-cache") ? "Кэш сборок" : k.name
+            let title = k.name.first?.isNumber == true ? L("Gradle cache \(k.name)") : k.name.hasPrefix("modules-") ? L("Libraries of projects") : k.name.hasPrefix("build-cache") ? L("Build cache") : k.name
             return Found(title: title, parts: [(k.name, k)])
         }
     }
 
-    static let homebrew = Shelf(holds: { $0 == "Library/Caches/Homebrew" }, depth: 2, rule: Rules.regen("Загрузка Homebrew", "Скачается снова, если понадобится. Установленное не пострадает.", "shippingbox"), rest: "Указатель") { big, _ in
+    static let homebrew = Shelf(holds: { $0 == "Library/Caches/Homebrew" }, depth: 2, rule: Rules.regen(L("Homebrew download"), L("Downloads again if needed. What is installed stays."), "shippingbox"), rest: L("Index")) { big, _ in
         grouped((big["downloads"]?.kids ?? []).filter { !$0.dir && !$0.name.hasSuffix(".incomplete") }.map { ("downloads/\($0.name)", $0) }) { rel in
             // "<sha256>--openssl@3-3.6.0.arm64_tahoe.bottle.tar.gz"
             let p = leaf(rel).components(separatedBy: "--")
@@ -182,22 +182,22 @@ struct Shelf: Sendable {
         }
     }
 
-    static let yarn = Shelf(holds: { $0.hasPrefix("Library/Caches/Yarn/v") && $0.split(separator: "/").count == 4 }, depth: 1, rule: Rules.regen("Пакет Yarn", "Yarn скачает его снова.", "shippingbox")) { big, _ in
+    static let yarn = Shelf(holds: { $0.hasPrefix("Library/Caches/Yarn/v") && $0.split(separator: "/").count == 4 }, depth: 1, rule: Rules.regen(L("Yarn package"), L("Yarn downloads it again."), "shippingbox")) { big, _ in
         grouped(big.kids.filter { $0.dir && $0.name.hasPrefix("npm-") }.map { ($0.name, $0) }) { unversioned(String($0.dropFirst(4))) }
     }
 
-    static let pods = Shelf(holds: { $0 == "Library/Caches/CocoaPods/Pods" }, depth: 2, rule: Rules.regen("Пакет CocoaPods", "Скачается заново при установке.", "shippingbox")) { big, _ in
+    static let pods = Shelf(holds: { $0 == "Library/Caches/CocoaPods/Pods" }, depth: 2, rule: Rules.regen(L("CocoaPods package"), L("Downloads again when you install."), "shippingbox")) { big, _ in
         grouped(big.below(2).filter(\.big.dir).filter { !$0.rel.hasPrefix("Specs/") }, leaf)
     }
 
-    static let dart = Shelf(holds: { $0 == ".pub-cache" }, depth: 3, rule: Rules.regen("Пакет Dart", "Скачается заново.", "shippingbox"), rest: "Указатель") { big, _ in
+    static let dart = Shelf(holds: { $0 == ".pub-cache" }, depth: 3, rule: Rules.regen(L("Dart package"), L("Downloads again."), "shippingbox"), rest: L("Index")) { big, _ in
         grouped(big.below(3).filter { $0.rel.hasPrefix("hosted/") && $0.big.dir && !leaf($0.rel).hasPrefix(".") }) { unversioned(leaf($0)) }
     }
 
     // MARK: Projects
 
     /// Only to look: a project without one of its packages does not build.
-    static let nodeModules = Shelf(holds: { leaf($0) == "node_modules" }, depth: 2, rule: Rules.regen("Пакет npm", "Вернёт установка пакетов в проекте.", "shippingbox")) { big, _ in
+    static let nodeModules = Shelf(holds: { leaf($0) == "node_modules" }, depth: 2, rule: Rules.regen(L("npm package"), L("Installing the packages of the project brings it back."), "shippingbox")) { big, _ in
         // pnpm keeps the files in ".pnpm" as "@scope+name@1.0.0", and everything else is links.
         if let pnpm = big[".pnpm"] {
             return grouped(pnpm.kids.filter { $0.dir && $0.name != "node_modules" }.map { (".pnpm/\($0.name)", $0) }) { rel in
@@ -210,7 +210,7 @@ struct Shelf: Sendable {
         }
     }
 
-    static let npx = Shelf(holds: { $0 == ".npm/_npx" }, depth: 1, rule: Rules.regen("Программа npx", "npx скачает её при следующем запуске.", "terminal")) { big, path in
+    static let npx = Shelf(holds: { $0 == ".npm/_npx" }, depth: 1, rule: Rules.regen(L("npx program"), L("npx downloads it the next time it runs."), "terminal")) { big, path in
         struct Package: Decodable { struct Npx: Decodable { var packages: [String]? }; var _npx: Npx?; var dependencies: [String: String]? }
         return big.kids.filter(\.dir).map { k in
             let p = FileManager.default.contents(atPath: "\(path)/\(k.name)/package.json").flatMap { try? JSONDecoder().decode(Package.self, from: $0) }
@@ -219,42 +219,42 @@ struct Shelf: Sendable {
         }
     }
 
-    static let yarnBerry = Shelf(holds: { $0 == ".yarn/berry/cache" }, depth: 1, rule: Rules.regen("Пакет Yarn", "Yarn скачает его снова.", "shippingbox")) { big, _ in
+    static let yarnBerry = Shelf(holds: { $0 == ".yarn/berry/cache" }, depth: 1, rule: Rules.regen(L("Yarn package"), L("Yarn downloads it again."), "shippingbox")) { big, _ in
         grouped(big.kids.filter { $0.name.hasSuffix(".zip") }.map { ($0.name, $0) }) { $0.firstMatch(of: /^(.+?)-(npm|patch|virtual|https)-/).map { String($0.1) } }
     }
 
     /// The parts of a build that a person can choose between. `rust` keeps a folder per profile, and
     /// one more level when it builds for another system.
-    static let rustTarget = Shelf(holds: { leaf($0) == "target" }, depth: 3, rule: Rules.regen("Сборка Rust", "Соберётся заново.", "hammer"), rest: "Служебное") { big, _ in
+    static let rustTarget = Shelf(holds: { leaf($0) == "target" }, depth: 3, rule: Rules.regen(L("Rust build"), L("Builds again."), "hammer"), rest: L("Service files")) { big, _ in
         guard big["CACHEDIR.TAG"] != nil || big[".rustc_info.json"] != nil else { return [] }
         func profiles(_ b: Big, _ rel: String, _ system: String) -> [Found] {
             b.kids.filter { $0.dir && $0["deps"] != nil }.flatMap { k -> [Found] in
-                let name = ["debug": "Отладочная сборка", "release": "Сборка для выпуска"][k.name] ?? "Сборка \(k.name)"
+                let name = ["debug": L("Debug build"), "release": L("Release build")][k.name] ?? L("Build \(k.name)")
                 // The incremental part is only for speed, so it can go alone.
                 let quick = k.kids.filter { $0.name == "incremental" }, main = k.kids.filter { $0.name != "incremental" && !$0.name.hasPrefix(".cargo-") }
                 return [Found(title: name + system, parts: main.map { ("\(rel)\(k.name)/\($0.name)", $0) }),
-                        Found(title: "\(name)\(system), ускоритель", parts: quick.map { ("\(rel)\(k.name)/\($0.name)", $0) },
-                              rule: Rules.regen("Инкрементальный кэш Rust", "Следующая сборка будет дольше.", "hammer"))]
+                        Found(title: L("\(name)\(system), incremental"), parts: quick.map { ("\(rel)\(k.name)/\($0.name)", $0) },
+                              rule: Rules.regen(L("Rust incremental cache"), L("The next build takes longer."), "hammer"))]
             }
         }
         let other = big.kids.filter { $0.dir && $0["deps"] == nil }
-        return profiles(big, "", "") + other.flatMap { profiles($0, "\($0.name)/", " для \($0.name)") }
-            + other.filter { $0.name == "doc" || $0.name == "package" }.map { Found(title: $0.name == "doc" ? "Документация" : "Пакеты для crates.io", parts: [($0.name, $0)]) }
+        return profiles(big, "", "") + other.flatMap { profiles($0, "\($0.name)/", L(" for \($0.name)")) }
+            + other.filter { $0.name == "doc" || $0.name == "package" }.map { Found(title: $0.name == "doc" ? L("Documentation") : L("Packages for crates.io"), parts: [($0.name, $0)]) }
     }
 
-    static let swiftBuild = Shelf(holds: { leaf($0) == ".build" }, depth: 2, rule: Rules.regen("Сборка Swift", "Соберётся заново.", "hammer"), rest: "Служебное") { big, _ in
-        let names = ["debug": "Отладочная сборка", "release": "Сборка для выпуска"]
+    static let swiftBuild = Shelf(holds: { leaf($0) == ".build" }, depth: 2, rule: Rules.regen(L("Swift build"), L("Builds again."), "hammer"), rest: L("Service files")) { big, _ in
+        let names = ["debug": L("Debug build"), "release": L("Release build")]
         let builds = big.kids.filter(\.dir).flatMap { k in k.kids.filter { $0.dir && names[$0.name] != nil }.map { b in
-            Found(title: names[b.name]! + (k.name.contains("-apple-macosx") ? "" : " для \(k.name)"), parts: [("\(k.name)/\(b.name)", b)])
+            Found(title: names[b.name]! + (k.name.contains("-apple-macosx") ? "" : L(" for \(k.name)")), parts: [("\(k.name)/\(b.name)", b)])
         } }
-        let again = Rules.regen("Исходники пакетов", "SwiftPM скачает их снова.", "shippingbox")
-        return builds + [Found(title: "Исходники пакетов", parts: ["checkouts", "repositories"].compactMap { n in big[n].map { (n, $0) } }, rule: again),
-                         Found(title: "Скачанные библиотеки", parts: ["artifacts"].compactMap { n in big[n].map { (n, $0) } }, rule: again)]
+        let again = Rules.regen(L("Package sources"), L("SwiftPM downloads them again."), "shippingbox")
+        return builds + [Found(title: L("Package sources"), parts: ["checkouts", "repositories"].compactMap { n in big[n].map { (n, $0) } }, rule: again),
+                         Found(title: L("Downloaded libraries"), parts: ["artifacts"].compactMap { n in big[n].map { (n, $0) } }, rule: again)]
     }
 
-    static let swiftPM = Shelf(holds: { $0 == "Library/Caches/org.swift.swiftpm" }, depth: 2, rule: Rules.regen("Пакет Swift", "SwiftPM скачает его снова.", "shippingbox"), rest: "Указатель") { big, _ in
+    static let swiftPM = Shelf(holds: { $0 == "Library/Caches/org.swift.swiftpm" }, depth: 2, rule: Rules.regen(L("Swift package"), L("SwiftPM downloads it again."), "shippingbox"), rest: L("Index")) { big, _ in
         grouped(big.below(2).filter { $0.rel.hasPrefix("repositories/") && $0.big.dir }) { leaf($0).replacing(/-[0-9a-f]{8}$/, with: "") }
-            + (big["artifacts"].map { [Found(title: "Скачанные библиотеки", parts: [("artifacts", $0)])] } ?? [])
+            + (big["artifacts"].map { [Found(title: L("Downloaded libraries"), parts: [("artifacts", $0)])] } ?? [])
     }
 
     static let rust = Shelf(holds: { $0 == ".rustup/toolchains" }, depth: 1, rule: Rules.version("Rust")) { big, _ in
@@ -265,7 +265,7 @@ struct Shelf: Sendable {
 
     static let androidDevices = Shelf(
         holds: { $0 == ".android/avd" }, depth: 1,
-        rule: Rules.own("Эмулятор Android", "Программы и данные внутри пропадут. Новый эмулятор создаётся в Android Studio.", "iphone.gen1")
+        rule: Rules.own(L("Android emulator"), L("The apps and data inside are lost. A new emulator is made in Android Studio."), "iphone.gen1")
     ) { big, path in
         big.kids.filter { $0.dir && $0.name.hasSuffix(".avd") }.map { k in
             let name = String(k.name.dropLast(4)), config = (try? String(contentsOfFile: "\(path)/\(k.name)/config.ini", encoding: .utf8)) ?? ""
@@ -280,26 +280,26 @@ struct Shelf: Sendable {
         }
     }
 
-    static let conda = Shelf(holds: { Rules.condaNames.contains($0) }, depth: 2, rule: Rules.own("Окружение conda", "Собрать его снова можно, только если сохранён список пакетов.", "shippingbox"), rest: "Сама conda") { big, _ in
+    static let conda = Shelf(holds: { Rules.condaNames.contains($0) }, depth: 2, rule: Rules.own(L("conda environment"), L("It can be built again only if the list of its packages is saved."), "shippingbox"), rest: L("conda itself")) { big, _ in
         (big["envs"]?.kids ?? []).filter(\.dir).map { Found(title: $0.name, parts: [("envs/\($0.name)", $0)]) }
-            + (big["pkgs"].map { [Found(title: "Скачанные пакеты", parts: [("pkgs", $0)], rule: Rules.regen("Кэш conda", "Скачаются заново. Готовые окружения останутся.", "shippingbox"))] } ?? [])
+            + (big["pkgs"].map { [Found(title: L("Downloaded packages"), parts: [("pkgs", $0)], rule: Rules.regen(L("conda cache"), L("They download again. Ready environments stay."), "shippingbox"))] } ?? [])
     }
 
-    static let archives = Shelf(holds: { $0 == "Library/Developer/Xcode/Archives" }, depth: 2, rule: Rules.own("Сборка для App Store", "Не получится разобрать отчёты о сбоях этой версии.", "tray.full")) { big, _ in
+    static let archives = Shelf(holds: { $0 == "Library/Developer/Xcode/Archives" }, depth: 2, rule: Rules.own(L("App Store build"), L("Crash reports of this version can no longer be read."), "tray.full")) { big, _ in
         big.below(2).filter { $0.rel.hasSuffix(".xcarchive") }.map { Found(title: String(leaf($0.rel).dropLast(10)), parts: [$0]) }
     }
 
-    static let derived = Shelf(holds: { $0 == "Library/Developer/Xcode/DerivedData" }, depth: 1, rule: Rules.regen("Сборка Xcode", "Xcode соберёт заново.", "hammer")) { big, _ in
+    static let derived = Shelf(holds: { $0 == "Library/Developer/Xcode/DerivedData" }, depth: 1, rule: Rules.regen(L("Xcode build"), L("Xcode builds it again."), "hammer")) { big, _ in
         big.kids.filter(\.dir).map { Found(title: project($0.name), parts: [($0.name, $0)]) }
     }
     /// "Blog-aohkrqyrpgdjvadvirhdwlbhvyfj" is the project "Blog".
     static func project(_ name: String) -> String { name.replacing(/-[a-z]{28}$/, with: "") }
 
-    static let vagrant = Shelf(holds: { $0 == ".vagrant.d/boxes" }, depth: 1, rule: Rules.regen("Образ Vagrant", "Vagrant скачает его снова.", "desktopcomputer", quiet: true)) { big, _ in
+    static let vagrant = Shelf(holds: { $0 == ".vagrant.d/boxes" }, depth: 1, rule: Rules.regen(L("Vagrant box"), L("Vagrant downloads it again."), "desktopcomputer", quiet: true)) { big, _ in
         big.kids.filter(\.dir).map { Found(title: $0.name.replacingOccurrences(of: "-VAGRANTSLASH-", with: "/"), parts: [($0.name, $0)]) }
     }
 
-    static let playwright = Shelf(holds: { $0 == "Library/Caches/ms-playwright" }, depth: 1, rule: Rules.regen("Браузер для тестов", "Поставит playwright install.", "globe", quiet: true)) { big, _ in
+    static let playwright = Shelf(holds: { $0 == "Library/Caches/ms-playwright" }, depth: 1, rule: Rules.regen(L("Browser for tests"), L("playwright install brings it back."), "globe", quiet: true)) { big, _ in
         big.kids.filter { $0.dir && !$0.name.hasPrefix(".") }.map { k in
             let p = k.name.split(separator: "-")
             return Found(title: p.count == 2 ? "\(p[0].replacingOccurrences(of: "_", with: " ").capitalized) \(p[1])" : k.name, parts: [(k.name, k)])

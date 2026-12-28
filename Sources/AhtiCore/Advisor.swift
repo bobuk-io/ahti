@@ -17,20 +17,20 @@ public struct Advice: Sendable, Equatable {
         self.kind = kind; self.drop = drop; self.why = why; self.by = by; self.asked = asked
     }
 
-    public var text: String { "\(by): \(asked ? "убрать по вашей просьбе" : drop ? "можно убрать" : "лучше оставить")\(why.isEmpty ? "" : ". \(why.prefix(1).uppercased())\(why.dropFirst())")" }
+    public var text: String { "\(by): \(asked ? L("goes because you asked") : drop ? L("can go") : L("better keep it"))\(why.isEmpty ? "" : ". \(why.prefix(1).uppercased())\(why.dropFirst())")" }
 
     /// Names a thing the rules do not know. Known things keep their kind.
     public func name(_ it: Item) -> Item {
         guard it.care == .unknown else { return it }
         var out = it
         switch kind {
-        case .cache: (out.care, out.what) = (.regen, "Похоже на кэш")
-        case .download: (out.care, out.what) = (.regen, "Похоже на скачанное")
-        case .program: (out.care, out.what) = (.app, "Похоже на программу")
-        case .own: (out.care, out.what) = (.own, "Похоже на личные данные")
+        case .cache: (out.care, out.what) = (.regen, L("Looks like a cache"))
+        case .download: (out.care, out.what) = (.regen, L("Looks like a download"))
+        case .program: (out.care, out.what) = (.app, L("Looks like a program"))
+        case .own: (out.care, out.what) = (.own, L("Looks like personal data"))
         case .unclear: return it
         }
-        out.after = "Так считает \(by)\(why.isEmpty ? "." : ": \(why)")"
+        out.after = L("\(by) thinks so\(why.isEmpty ? "." : ": \(why)")")
         out.jev = true
         return out
     }

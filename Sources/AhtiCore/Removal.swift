@@ -33,8 +33,8 @@ public struct Remover: Sendable {
     /// The last check, right before the move: the same files as in the scan, not links, not reached
     /// through one, inside the folders the program works with. Nil means it may go.
     public func refuse(_ it: Item) -> String? {
-        if it.order != nil { return "Это убирает только своя программа" }
-        if it.fixed { return "Откройте и выберите внутри" }
+        if it.order != nil { return L("Only its own program removes this") }
+        if it.fixed { return L("Open it and choose inside") }
         for part in parts(it) { if let why = refuse(part) { return why } }
         return nil
     }
@@ -44,18 +44,18 @@ public struct Remover: Sendable {
     private func refuse(_ it: Item.Part) -> String? {
         let parent = (it.path as NSString).deletingLastPathComponent
         if let rel = places.rel(it.path) {
-            guard Rules.mayRemove(rel) else { return "Эту папку Ahti не трогает" }
+            guard Rules.mayRemove(rel) else { return L("Ahti does not touch this folder") }
             if let up = places.rel(parent), let why = Rules.sealed(up) { return why }
         } else if parent != places.apps || Rules.application((it.path as NSString).lastPathComponent, top: false).how == .hide {
-            return "Эту папку Ahti не трогает"
+            return L("Ahti does not touch this folder")
         }
         var st = stat()
-        guard lstat(it.path, &st) == 0 else { return "Уже не найдено" }
-        if (st.st_mode & S_IFMT == S_IFLNK) != it.link { return it.link ? "Изменилось после проверки диска" : "Теперь это ссылка" }
-        if st.st_ino != it.ino || st.st_dev != it.dev { return "Изменилось после проверки диска" }
+        guard lstat(it.path, &st) == 0 else { return L("No longer there") }
+        if (st.st_mode & S_IFMT == S_IFLNK) != it.link { return it.link ? L("Changed since the disk was read") : L("This is a link now") }
+        if st.st_ino != it.ino || st.st_dev != it.dev { return L("Changed since the disk was read") }
         let base = places.rel(it.path) == nil ? places.apps : places.home
-        guard let realBase = real(base), let realParent = real(parent), realParent == realBase + parent.dropFirst(base.count) else { return "Путь ведёт через ссылку" }
-        if it.path.hasSuffix(".avd"), lstat("\(it.path)/hardware-qemu.ini.lock", &st) == 0 { return "Эмулятор запущен, сначала закройте его" }
+        guard let realBase = real(base), let realParent = real(parent), realParent == realBase + parent.dropFirst(base.count) else { return L("The path leads through a link") }
+        if it.path.hasSuffix(".avd"), lstat("\(it.path)/hardware-qemu.ini.lock", &st) == 0 { return L("The emulator is running, close it first") }
         return nil
     }
 
@@ -89,7 +89,7 @@ public struct Remover: Sendable {
                 moved.append(Moved(item: it, places: gone))
             } catch {
                 for g in gone { _ = renamex_np(g.to, g.from, UInt32(RENAME_EXCL)) }
-                refused.append(Refused(item: it, why: "macOS не разрешила"))
+                refused.append(Refused(item: it, why: L("macOS did not allow it")))
             }
         }
         return (moved, refused)
@@ -100,10 +100,10 @@ public struct Remover: Sendable {
         var back: [Moved] = [], refused: [Refused] = []
         for m in list {
             var st = stat()
-            if m.places.contains(where: { lstat($0.from, &st) == 0 }) { refused.append(Refused(item: m.item, why: "Место уже занято")); continue }
+            if m.places.contains(where: { lstat($0.from, &st) == 0 }) { refused.append(Refused(item: m.item, why: L("Its place is taken"))); continue }
             // RENAME_EXCL: the check and the move are one step.
             let all = m.places.filter { renamex_np($0.to, $0.from, UInt32(RENAME_EXCL)) != 0 }
-            if all.isEmpty { back.append(m) } else { refused.append(Refused(item: m.item, why: "Не вернулось, осталось в Корзине")) }
+            if all.isEmpty { back.append(m) } else { refused.append(Refused(item: m.item, why: L("Did not come back, still in the Trash"))) }
         }
         return (back, refused)
     }
@@ -122,15 +122,15 @@ public struct Remover: Sendable {
     /// Lets the program that owns the folder remove its things. There is no way back. Nil means it
     /// said that it worked; the caller looks again, because some say so anyway.
     public func clean(_ orders: [String], in folder: String, by tool: Tool, program: String) async -> String? {
-        guard !orders.isEmpty, orders.allSatisfy(tool.names) else { return "Странное имя" }
+        guard !orders.isEmpty, orders.allSatisfy(tool.names) else { return L("Strange name") }
         let rel = places.rel(folder)
-        guard Tool.of(folder, rel: rel) == tool, tool == .systems || rel.map(Rules.mayRemove) == true else { return "Эту папку Ahti не трогает" }
+        guard Tool.of(folder, rel: rel) == tool, tool == .systems || rel.map(Rules.mayRemove) == true else { return L("Ahti does not touch this folder") }
         for arguments in tool.arguments(orders, folder: folder) {
             let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: tool.environment(places, program: program, folder: folder),
                                                                 workingDirectory: "/", timeLimit: 300))
             if case .exited(0) = end.end { continue }
             let said = (end.stderrText + "\n" + end.stdoutText).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
-            return said.isEmpty ? "\(tool.name) не справился" : "\(tool.name): \(said)"
+            return said.isEmpty ? L("\(tool.name) failed") : "\(tool.name): \(said)"
         }
         return nil
     }

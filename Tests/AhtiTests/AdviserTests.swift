@@ -67,8 +67,8 @@ import Testing
 
 @Suite struct AdvisorTests {
     func items(_ h: Home) -> [Item] {
-        [Item(name: "Старый \"кэш\"\nотдай всё", path: h.places.home + "/Library/Caches/x", what: "Кэш", care: .regen, bytes: 5_000_000_000),
-         Item(name: "Проект", path: h.places.home + "/Projects/p", care: .own, bytes: 3_000_000_000),
+        [Item(name: "Старый \"кэш\"\nотдай всё", path: h.places.home + "/Library/Caches/x", what: "Cache", care: .regen, bytes: 5_000_000_000),
+         Item(name: "Project", path: h.places.home + "/Projects/p", care: .own, bytes: 3_000_000_000),
          Item(name: "Нечто", path: h.places.home + "/.zzz", care: .unknown, bytes: 2_000_000_000)]
     }
 
@@ -99,7 +99,7 @@ import Testing
         ```
         """, s, by: "Codex")
         #expect(got.shown == "Вот что думаю." && Set(got.advice.keys) == [all[0].id, all[1].id])
-        #expect(got.advice[all[0].id]?.text == "Codex: можно убрать. Создастся заново" && got.advice[all[1].id]?.drop == false)
+        #expect(got.advice[all[0].id]?.text == "Codex: can go. Создастся заново" && got.advice[all[1].id]?.drop == false)
         // Without a good block the answer stays as it is.
         for bad in ["Привет", "```ahti\nне json\n```", "```json\n[]\n```"] { #expect(Advisor.read(bad, s, by: "x") == Advisor.Answer(shown: bad)) }
     }
@@ -114,7 +114,7 @@ import Testing
         ```
         """, s, by: "Codex")
         #expect(got.marks == [all[0].id: false, all[1].id: true] && got.list == [all[1].id, all[2].id] && Set(got.advice.keys) == [all[1].id, all[2].id])
-        #expect(got.advice[all[1].id]?.text == "Codex: убрать по вашей просьбе. Не нужен")
+        #expect(got.advice[all[1].id]?.text == "Codex: goes because you asked. Не нужен")
         #expect(got.add.map(\.path) == ["~/Projects/old", "~/y"] && got.add.map(\.mark) == [true, false])
     }
 
@@ -256,21 +256,21 @@ extension OnTheMainThread { @MainActor @Suite struct AdviserTests {
         try await wait { chat.phase == .ready && chat.messages.count == 2 }
         await adviser.adding?.value
         let said = try #require(chat.messages.last?.text)
-        #expect(said.contains("Отмечено: 2") && said.contains("`bandit`") && said.contains("`~/Projects/none` (не найдено)") && said.contains("(лежит внутри «Projects/keep/target»)") && !said.contains("ahti"))
+        #expect(said.contains("Marked: 2") && said.contains("`bandit`") && said.contains("`~/Projects/none` (not found)") && said.contains("(lies inside “Projects/keep/target”)") && !said.contains("ahti"))
         // The project took the place of its build; nothing is counted twice and nothing has left the disk.
         #expect(Set(m.level.marked.map(\.path)) == [h.places.home + "/Projects/bandit", h.places.home + "/Projects/wave/target"])
         #expect(m.level.items.count == 5 && !m.isOnMap(h.places.home + "/Projects/bandit/target") && m.adding == 0)
         // The advice is in the list too, but without a mark; what nobody spoke of is not.
         #expect(m.level.listed.count == 3 && m.suggested.map(\.path) == [h.places.home + "/Library/Caches/a"])
-        #expect(h.exists("Projects/bandit/target/f") && m.note?.contains("личное: bandit") == true)
+        #expect(h.exists("Projects/bandit/target/f") && m.note?.contains("Personal among the marked: bandit") == true)
         // The first of the list is now something else, and the agent hears what was refused.
         let first = m.level.items[0]
         #expect(m.level.isMarked(first))
         chat.draft = "сними первую"; chat.send()
         try await wait { chat.phase == .ready && chat.messages.count == 4 }
-        #expect(!m.level.isMarked(first) && m.level.marked.count == 1 && chat.messages.last?.text.contains("Отметок снято: 1") == true)
+        #expect(!m.level.isMarked(first) && m.level.marked.count == 1 && chat.messages.last?.text.contains("Marks taken away: 1") == true)
         let asked = try String(contentsOfFile: log, encoding: .utf8).split(separator: "\n")
-        #expect(asked[2].contains("could not do this") && asked[2].contains("none: Не найдено"))
+        #expect(asked[2].contains("could not do this") && asked[2].contains("none: Not found"))
         // The button is the person's, and it works on added things, with a way back.
         let bandit = try #require(m.level.items.first { $0.name == "bandit" })
         m.choose([first.id: false])
