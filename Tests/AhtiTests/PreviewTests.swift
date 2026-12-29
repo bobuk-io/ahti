@@ -22,7 +22,7 @@ import Testing
         try await list(m, out, "whole")
         try await draw(m, out, "narrow", CGSize(width: 860, height: 560))
         try await looks(m, out)
-        for (n, name) in ["Android emulators", "Xcode simulators", "Simulator systems", "Steam"].enumerated() {
+        for (n, name) in [L("Android emulators"), L("Xcode simulators"), L("Simulator systems"), "Steam"].enumerated() {
             guard let it = m.level.items.first(where: { $0.name == name }) else { continue }
             await m.enter(it)
             m.level.items.prefix(1).forEach(m.toggle)
