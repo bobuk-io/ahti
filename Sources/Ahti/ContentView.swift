@@ -19,6 +19,7 @@ struct ContentView: View {
     let theme: ThemeStore
     var settings: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.panelTextScale) private var scale
 
     var body: some View {
         let tokens = theme.tokens
@@ -26,6 +27,9 @@ struct ContentView: View {
             main(tokens)
             tokens.lineColor.frame(height: 1)
             ShortcutFooter(hints, palette: theme.pickerPalette, settingsLabel: L("Settings"), settingsHelp: L("Settings · ⌘,"), onSettings: settings)
+                // The window is never narrower than this. Without it the hints ask for the height they would need
+                // with no width at all, and the window cannot be made as low as it may be.
+                .frame(minWidth: 600)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
         }
@@ -49,14 +53,14 @@ struct ContentView: View {
 
     private var hints: [ShortcutHint] {
         [.init(L("wheel"), L("zoom")), .init("⌘↓", L("inside"))] + (model.levels.count > 1 ? [.init("⌘↑", L("up"))] : [])
-            + [.init(L("space"), L("mark")), .init("⌘⌫", model.level.tool == nil ? L("to Trash") : L("delete")), .init("⌘J", L("agent"))]
+            + [.init(L("space"), L("mark")), model.removal, .init("⌘J", L("agent"))]
     }
 
     private func main(_ tokens: ThemeTokens) -> some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
                 RuleBar(model: model)
-                if let why = model.level.sealed { Label(why, systemImage: "lock").font(.system(size: 12)).foregroundStyle(tokens.mutedColor).padding(.bottom, 8) }
+                if let why = model.level.sealed { Label(why, systemImage: "lock").scaledFont(size: 12).foregroundStyle(tokens.mutedColor).padding(.bottom, 8) }
                 ZStack {
                     MapView(model: model)
                         .id(model.levels.count)
@@ -74,7 +78,8 @@ struct ContentView: View {
             }
             if model.showsList {
                 tokens.lineColor.frame(width: 1)
-                ThingsList(model: model).frame(width: 364)
+                // Enlarged text needs more room, but the map stays the main thing.
+                ThingsList(model: model).frame(width: 364 * min(1.3, max(1, scale)))
             }
         }
     }
@@ -115,7 +120,7 @@ struct RuleBar: View {
             ForEach(Care.allCases, id: \.self) { c in
                 HStack(spacing: 4) {
                     Circle().fill(c.color).frame(width: 8, height: 8)
-                    Text(Words.care(c)).font(.system(size: 12)).foregroundStyle(tokens.mutedColor).fixedSize()
+                    Text(Words.care(c)).scaledFont(size: 12).foregroundStyle(tokens.mutedColor).fixedSize()
                 }
             }
         }
@@ -130,7 +135,7 @@ struct Reading: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large)
-            Text(Amount.size(model.count.bytes)).font(.system(size: 20, weight: .semibold)).monospacedDigit()
+            Text(Amount.size(model.count.bytes)).scaledFont(size: 20, weight: .semibold).monospacedDigit()
             Text(title).foregroundStyle(tokens.mutedColor).monospacedDigit()
             if case .look = model.busy { Button(L("Stop")) { model.cancel() }.buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette())).keyboardShortcut(.cancelAction) }
         }
@@ -146,12 +151,13 @@ struct Reading: View {
 /// Where one is, as in Finder; every step leads back.
 struct PathBar: View {
     let model: Model
+    @Environment(\.panelTextScale) private var scale
     @Environment(\.tokens) private var tokens
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(Array(model.levels.enumerated()), id: \.offset) { n, level in
-                if n > 0 { Image(systemName: "chevron.forward").font(.system(size: 9)).foregroundStyle(tokens.mutedColor).accessibilityHidden(true) }
+                if n > 0 { Image(systemName: "chevron.forward").scaledFont(size: 9).foregroundStyle(tokens.mutedColor).accessibilityHidden(true) }
                 let last = n == model.levels.count - 1
                 Button { model.up(to: n) } label: {
                     Label(level.folder?.name ?? "Mac", systemImage: n == 0 ? "desktopcomputer" : "folder").lineLimit(1)
@@ -182,9 +188,9 @@ struct PathBar: View {
             }
         }
         .lineLimit(1)
-        .font(.system(size: 12))
+        .scaledFont(size: 12)
         .padding(.horizontal, 16)
-        .frame(height: 32)
+        .frame(height: 32 * max(1, scale))
     }
 
     private var rest: String {

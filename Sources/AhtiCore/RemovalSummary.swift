@@ -1,0 +1,96 @@
+import BobukCore
+
+/// What the removal of the marked things gives back and what it costs, in words. It stands beside the
+/// button that does it.
+public struct RemovalSummary: Equatable, Sendable {
+    /// The worst thing that can be said about what is marked, the strongest first.
+    public enum Risk: Equatable, Sendable {
+        /// Git knows of work that is nowhere else: the names, and what is wrong with the first one.
+        case git(names: [String], first: String)
+        case own(Int), unknown(Int), app(Int), regen
+
+        public var text: String {
+            switch self {
+            case .git(let names, let first) where names.count == 1: "\(L("Not everything is saved in git")). \(L("“\(names[0])”")): \(first)."
+            case .git(let names, _):
+                L("Not everything is saved in git: \(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more") : "")).")
+            case .own(let n): L(n, "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again.")
+            case .unknown(let n): L(n, "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first.")
+            case .app(let n): L(n, "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.")
+            case .regen: L("All of it comes back by itself: it downloads or builds again.")
+            }
+        }
+    }
+    /// How loud the line is.
+    public enum Alarm: Sendable { case none, warning, destructive }
+
+    public let marked: Int
+    public let listed: Int
+    /// How big the marked things look.
+    public let bytes: UInt64
+    /// What their removal gives back; nil while it is being counted.
+    public let frees: UInt64?
+    /// The clones of all of them are known. Until then `frees` is only the most it can be.
+    public let isExact: Bool
+    public let risk: Risk?
+    /// The program that deletes them, past the Trash.
+    public let tool: String?
+
+    /// `losses`: what git says would be lost, by thing.
+    public init(marked: [Item], listed: Int, frees: UInt64?, losses: [Item.ID: [String]] = [:], tool: Tool? = nil) {
+        self.marked = marked.count
+        self.listed = listed
+        self.frees = frees
+        self.tool = tool?.name
+        bytes = marked.reduce(0) { $0 + $1.bytes }
+        isExact = marked.allSatisfy(\.tied)
+        risk = Self.strongest(marked, losses)
+    }
+
+    private static func strongest(_ marked: [Item], _ losses: [Item.ID: [String]]) -> Risk? {
+        let unsaved = marked.filter { losses[$0.id]?.isEmpty == false }
+        if let first = unsaved.first { return .git(names: unsaved.map(\.name), first: losses[first.id, default: []].joined(separator: "; ")) }
+        func count(_ c: Care) -> Int { marked.count { $0.care == c } }
+        if count(.own) > 0 { return .own(count(.own)) }
+        if count(.unknown) > 0 { return .unknown(count(.unknown)) }
+        if count(.app) > 0 { return .app(count(.app)) }
+        return marked.isEmpty ? nil : .regen
+    }
+
+    public var isEmpty: Bool { marked == 0 }
+
+    /// "Marked 3 of 12"
+    public var count: String { isEmpty ? L("Nothing marked") : L("Marked \(marked) of \(listed)") }
+
+    /// When the space comes free, and why it is less than the things look.
+    public var explanation: String {
+        if isEmpty { return "" }
+        guard let frees else { return L("Counting what comes free…") }
+        let when = switch (isExact, tool == nil) {
+        case (true, true): L("Comes free when you empty the Trash.")
+        case (false, true): L("At most. Comes free when you empty the Trash.")
+        case (true, false): L("Comes free at once.")
+        case (false, false): L("At most. Comes free at once.")
+        }
+        // Clones hide the truth.
+        return Double(frees) < Double(bytes) * 0.9 ? "\(when) \(L("Looks like \(Amount.size(bytes)), but shares space with clones."))" : when
+    }
+
+    /// The line of its own under the numbers; nil when nothing is marked.
+    public var warning: String? {
+        guard let risk else { return nil }
+        guard let tool else { return risk.text }
+        return "\(L("\(tool) does this, past the Trash. It cannot be undone")). \(risk.text)"
+    }
+
+    public var alarm: Alarm {
+        guard let risk else { return .none }
+        if tool != nil { return .destructive }
+        switch risk { case .git, .own, .unknown: return .warning; case .app, .regen: return .none }
+    }
+}
+
+extension Item {
+    /// `frees(_:)` of these is a plain sum: no two of them can hold the same clone. Else it takes time.
+    public static func areApart(_ items: [Item]) -> Bool { items.lazy.filter { !$0.ties.open.isEmpty }.prefix(2).count < 2 }
+}

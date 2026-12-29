@@ -108,16 +108,32 @@ struct Level {
     /// The disk is being changed: the list shows how far it is.
     var isChanging: Bool { switch busy { case .sweep, .restore, .tool: true; default: false } }
     var unknown: [Item] { level.items.filter { Jev.wanted($0, places) } }
-    /// What removing the marked things gives back. Clones that lie in two of them count once, so it is
-    /// not a plain sum, and with a big cache it is too slow for the main thread.
-    private(set) var markedFrees: UInt64 = 0
-    struct FreesKey: Equatable { var ids: [Item.ID], bytes: [UInt64], level: Int, idle: Bool }
-    var freesKey: FreesKey { let m = level.marked; return FreesKey(ids: m.map(\.id), bytes: m.map(\.frees), level: levels.count, idle: isIdle) }
-    func countFrees() async {
-        guard isIdle else { return }
+    /// What removing the marked things gives back; nil until it is counted for exactly these marks.
+    /// Clones that lie in two of them count once, so it is not always a plain sum, and with a big cache it
+    /// is too slow for the main thread.
+    var markedFrees: UInt64? {
         let marked = level.marked
-        let frees = marked.filter(\.shares).count < 2 ? Item.frees(marked) : await offMain { Item.frees(marked) }
-        if !Task.isCancelled { markedFrees = frees }
+        if Item.areApart(marked) { return Item.frees(marked) }
+        return counted?.key == key(of: marked, idle: true) ? counted?.frees : nil
+    }
+    private var counted: (key: FreesKey, frees: UInt64)?
+    struct FreesKey: Equatable { var ids: [Item.ID], bytes: [UInt64], frees: [UInt64], tied: [Bool], level: Int, idle: Bool }
+    var freesKey: FreesKey { key(of: level.marked, idle: isIdle) }
+    private func key(of marked: [Item], idle: Bool) -> FreesKey {
+        FreesKey(ids: marked.map(\.id), bytes: marked.map(\.bytes), frees: marked.map(\.frees), tied: marked.map(\.tied), level: levels.count, idle: idle)
+    }
+    func countFrees() async {
+        let marked = level.marked, key = freesKey
+        guard isIdle, !Item.areApart(marked), counted?.key != key else { return }
+        let frees = await offMain { Item.frees(marked) }
+        // The marks may have changed meanwhile.
+        if !Task.isCancelled, key == freesKey { counted = (key, frees) }
+    }
+    /// What stands beside the button that removes.
+    var summary: RemovalSummary {
+        let marked = level.marked, paths = marked.map(\.path)
+        let losses = marked.compactMap { it in reports[it.id].map { (it.id, $0.risks(beside: paths)) } }
+        return RemovalSummary(marked: marked, listed: level.listed.count, frees: markedFrees, losses: Dictionary(losses) { a, _ in a }, tool: level.tool)
     }
     var canSweep: Bool { isIdle && !level.marked.isEmpty }
 

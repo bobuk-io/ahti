@@ -57,8 +57,6 @@
 "up" = "вгору";
 "space" = "пробіл";
 "mark" = "позначити";
-"to Trash" = "у Смітник";
-"delete" = "видалити";
 "agent" = "агент";
 "Nothing big here" = "Великих речей немає";
 "Empty" = "Тут порожньо";
@@ -121,25 +119,22 @@
 ", and %@ more" = ", і ще %@";
 
 /* ThingsList.swift */
-"Already back" = "Уже на місці";
-"Already in the Trash" = "Уже у Смітнику";
-"View only" = "Лише перегляд";
-"Nothing marked, %@ in the list" = "Нічого не позначено, у списку %@";
-"%@. Marked %@ of %@%@" = "%@. Позначено %@ із %@%@";
-"Will be freed" = "Звільниться";
-"Will be freed at most" = "Звільниться щонайбільше";
 "In the list · %@" = "У списку · %@";
 "Put Back" = "Повернути";
 "Put back from the Trash, ⌘Z" = "Повернути зі Смітника, ⌘Z";
-"%@ deletes it, past the Trash" = "Видалить %@, оминаючи Смітник";
 "Sort Out with %@" = "Розібрати з %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Чат з агентом про ці речі, ⌘J. Надсилаються імена, папки, розміри й дати, не вміст.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Запитати Jev про незрозумілі папки: %@. Надсилаються імена, не вміст.";
 "Mark What Is Suggested: %@" = "Позначити запропоноване: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Позначить те, що агент пропонує прибрати. Особисте позначайте самі.";
-", looks like %@" = ", на вигляд %@";
+"Already back" = "Уже на місці";
+"Already in the Trash" = "Уже у Смітнику";
+"View only" = "Лише перегляд";
 "Asking Jev…" = "Запитую Jev…";
 "Checking git…" = "Перевіряю git…";
+"to Trash" = "у Смітник";
+"delete" = "видалити";
+"%@ deletes it, past the Trash" = "Видалить %@, оминаючи Смітник";
 "%@ of %@" = "%@ із %@";
 "Stopping…" = "Зупиняю…";
 "Putting back “%@”" = "Повертаю «%@»";
@@ -331,6 +326,21 @@
 "Did not come back, still in the Trash" = "Не повернулося, залишилося у Смітнику";
 "Strange name" = "Дивне ім'я";
 "%@ failed" = "%@ не впорався";
+
+/* RemovalSummary.swift */
+"%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "Позначено %@ особисту річ. Сама вона не з’явиться знову.|Позначено %@ особисті речі. Самі вони не з’являться знову.|Позначено %@ особистих речей. Самі вони не з’являться знову.";
+"%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "Позначено %@ незрозумілу річ. Спершу зазирніть усередину.|Позначено %@ незрозумілі речі. Спершу зазирніть усередину.|Позначено %@ незрозумілих речей. Спершу зазирніть усередину.";
+"%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Позначено %@ програму. Її можна встановити знову.|Позначено %@ програми. Їх можна встановити знову.|Позначено %@ програм. Їх можна встановити знову.";
+"All of it comes back by itself: it downloads or builds again." = "Усе це повернеться саме: завантажиться або збереться знову.";
+"Nothing marked" = "Нічого не позначено";
+"Marked %@ of %@" = "Позначено %@ із %@";
+"Counting what comes free…" = "Рахую, скільки звільниться…";
+"Comes free when you empty the Trash." = "Звільниться, коли ви очистите Смітник.";
+"At most. Comes free when you empty the Trash." = "Це щонайбільше. Звільниться, коли ви очистите Смітник.";
+"Comes free at once." = "Звільниться одразу.";
+"At most. Comes free at once." = "Це щонайбільше. Звільниться одразу.";
+"Looks like %@, but shares space with clones." = "На вигляд %@, але частина місця спільна з клонами.";
+"%@ does this, past the Trash. It cannot be undone" = "Це зробить %@, оминаючи Смітник. Повернути не можна";
 
 /* Rules.swift */
 "A program may have kept settings and data here." = "Програма могла зберігати тут налаштування й дані.";
@@ -595,7 +605,6 @@
 "Delete %@ simulator?|Delete %@ simulators?" = "Видалити %@ симулятор?|Видалити %@ симулятори?|Видалити %@ симуляторів?";
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Видалити %@ систему симуляторів?|Видалити %@ системи симуляторів?|Видалити %@ систем симуляторів?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Видалити %@ частину Android SDK?|Видалити %@ частини Android SDK?|Видалити %@ частин Android SDK?";
-"%@ does this, past the Trash. It cannot be undone" = "Це зробить %@, оминаючи Смітник. Повернути не можна";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, але uv завантажить пакети знову. Готові середовища зазвичай не страждають.";
 "%@, but uv tool install brings the programs back." = "%@, але програми встановлюються знову командою uv tool install.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, але npm завантажить пакети знову. Проєкти не постраждають.";

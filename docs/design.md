@@ -10,7 +10,13 @@
 - Colour: amber is the rule, the selection and the one button that acts. The four kinds keep fixed
   colours in every theme (green comes back by itself, blue program, orange personal, grey unclear),
   and the list says the kind in words, so colour is never the only sign.
-- Type: SF at 20, 13, 12 and 11 points, SF Mono for labels and keys.
+- Beside the button: how much comes free and when, how many things are marked, and the strongest risk
+  in one line of its own. A risk has the sign and the colour of the kit's `CommandRole`; the button is red
+  only where a program deletes past the Trash.
+- Names on the map keep the size of the text and never cover a dot, a control or each other. A name
+  away from its dot has a thin slanted grey line; the upright coloured stem belongs to clones. The
+  selected thing, the one under the pointer and the list come first, and a name that has a place keeps it.
+- Type: SF at 20, 13, 12 and 11 points times the kit's text scale, SF Mono for labels and keys.
 - A filled dot is marked, a ring is not, a pale one is outside the rule. A stem leads to what the
   removal really frees when clones share the space.
 - Zoom keeps what is under the pointer in its place; the way back is always on the map.

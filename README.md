@@ -59,10 +59,21 @@ Double-click a folder and it opens into parts with names, not into files:
 2. Drag the amber corner, or pick a size and an age above the map. Everything beyond it goes into the list.
 3. Look at what is marked, look inside folders, press **Move to Trash**. Cmd-Z brings things back.
 
+Beside the button stands what it will do: how many things are marked, how much space comes free and when. While Ahti
+still looks for clones it says "at most"; when clones hold a noticeable part, it also says how big the things look. The
+line below names the strongest risk among the marked things: work that git has nowhere else, then personal things, unclear
+things, programs, and at last what comes back by itself. Where a program deletes its own parts, the line always says that
+they go past the Trash and that it cannot be undone.
+
+On the map a name stands beside its dot, or a little away with a thin slanted line that leads to it. An upright line with
+a foot is something else: it goes down to what the removal really frees. A crowded map hides the names of less important
+things first, those outside the corner; zoom in to see them, or point at a dot to read its card with the full name.
+
 | Keys | |
 | --- | --- |
 | Wheel, pinch, Cmd-= Cmd-- | Zoom the map around the pointer; Cmd-0 shows all of it |
 | Double-click or Cmd-Down, Cmd-Up | Into a folder and back |
+| Up, Down | The previous or the next thing in the list, also shown on the map; marks stay as they are |
 | Space | Mark or unmark |
 | Cmd-Delete, Cmd-Z | Move to the Trash, bring back |
 | Cmd-J | Sort things out with an agent |

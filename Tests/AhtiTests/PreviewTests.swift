@@ -59,6 +59,8 @@ import Testing
             return it
         }
         let work = Task { await m.sweep() }
+        // On a busy Mac the first ones take their time.
+        while m.work?.done != 2 { try await Task.sleep(for: .milliseconds(10)) }
         try await list(m, out, "sweep")
         await work.value
         try await list(m, out, "swept")
@@ -93,6 +95,76 @@ import Testing
         try await draw(m, out, "map")
         try await looks(m, out)
         try await list(m, out, "advice")
+    }
+
+    /// A crowded map, the numbers and the warnings beside the button. Everything is invented, also when a
+    /// made-up home folder is given.
+    @Test func previewOfTheNamesAndTheSummary() async throws {
+        guard let out = ProcessInfo.processInfo.environment["BOBUKKIT_PREVIEW_DIR"] else { return }
+        let narrow = CGSize(width: 860, height: 560)
+        let m = try crowd(130)
+        try await draw(m, out, "dense")
+        m.selection = m.level.items[64].id
+        try await draw(m, out, "dense-selected")
+        try await draw(m, out, "dense-dark", dark: true)
+        try await draw(m, out, "dense-narrow", narrow)
+        try await draw(m, out, "dense-large", scale: 1.6)
+        try await draw(m, out, "dense-narrow-large", narrow, scale: 1.6)
+        let p = m.level.items[64]
+        m.zoom(4, u: m.level.scale.x(p.idle), v: m.level.scale.y(p.bytes))
+        try await draw(m, out, "dense-zoom")
+
+        // The Trash: from what comes back to what git would lose.
+        let r = try Repos(), t = r.model
+        try r.home.file("Projects/site/a.txt", 10)
+        if Repos.program != nil { try r.git("Projects/site", "init", "-q", "-b", "main"); try r.commit("Projects/site") }
+        let kinds: [(String, Care, UInt64)] = [("DerivedData", .regen, 38), ("Xcode", .app, 14), ("com.acme.render", .unknown, 5), ("Holiday 2023.mov", .own, 8)]
+        t.level.items = kinds.map { name, care, gb in
+            var it = Item(name: name, path: "\(r.places.home)/\(name)", what: Words.care(care), after: "", care: care, bytes: gb * 1_000_000_000)
+            it.idle = 200 + Int(gb) * 9; it.by = .opened
+            return it
+        }
+        var site = try r.home.item("Projects/site", care: .own)
+        site.name = "site"; site.what = "Project"; site.bytes = 2_000_000_000; site.frees = 1_100_000_000; site.idle = 420; site.tied = false
+        t.level.items.append(site)
+        for it in t.level.items { t.level.chosen[it.id] = false }
+        try await list(t, out, "trash-0-nothing")
+        for (n, it) in t.level.items.enumerated() {
+            t.toggle(it)
+            // Only asks git: the answer is a warning, and nothing moves.
+            if it.id == site.id { await t.sweep(); #expect(t.warning != nil || Repos.program == nil); t.warning = nil }
+            try await list(t, out, "trash-\(n + 1)-\(it.name.prefix(4))")
+        }
+        try await list(t, out, "trash-large", dark: true, scale: 1.6)
+        #expect(t.swept.isEmpty && r.home.exists("Projects/site/a.txt"))
+
+        // A program that deletes.
+        let tool = try crowd(9)
+        tool.level.tool = .simulators
+        tool.level.items = tool.level.items.enumerated().map { n, it in var it = it; it.care = n % 2 == 0 ? .own : .regen; it.order = "id-\(n)"; return it }
+        for it in tool.level.items { tool.level.chosen[it.id] = false }
+        tool.step(1)
+        try await draw(tool, out, "tool-nothing")
+        tool.level.items.prefix(3).forEach(tool.toggle)
+        try await draw(tool, out, "tool")
+        try await list(tool, out, "tool-large", scale: 1.6)
+    }
+
+    /// Heaps of things with long and short names, a few of them clones, some at one and the same place.
+    func crowd(_ n: Int) throws -> Model {
+        let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" })
+        let names = ["DerivedData", "target", "node_modules", "com.example.a-long-name-of-some-cache", "Old project", "uv", "Android emulator Pixel", "models", "Backup of an old telephone", "Homebrew"]
+        var dice = Dense.Dice(s: 3)
+        m.level.items = (0..<n).map { i in
+            let a = dice.roll(), b = dice.roll(), heap = i % 4
+            var it = Item(name: "\(names[i % names.count]) \(i)", path: "\(h.places.home)/\(i)", what: "Folder", after: "Downloads or builds again.", care: Care.allCases[i % 7 == 0 ? 3 : i % 5 == 0 ? 2 : i % 3 == 0 ? 1 : 0], bytes: 0)
+            let size = heap == 0 ? 0.4 + a * 60 : [1.2, 6, 28][heap - 1] * (0.75 + a * 0.5)
+            it.bytes = UInt64((i % 11 == 10 ? 6 : size) * 1e9); it.frees = i % 9 == 4 ? it.bytes / 3 : it.bytes
+            it.idle = i % 11 == 10 ? 240 : heap == 0 ? Int(b * 1000) : [90, 260, 520][heap - 1] + Int(b * 90)
+            it.by = .opened; it.folder = true; it.opens = true
+            return it
+        }.sorted { $0.bytes > $1.bytes }
+        return m
     }
 
     func looks(_ m: Model, _ out: String) async throws {
@@ -138,20 +210,21 @@ import Testing
     }
 
     /// The list alone, at its own height.
-    func list(_ m: Model, _ out: String, _ name: String, dark: Bool = false) async throws {
-        try await draw(ThingsList(model: m).themedSurface(theme(dark)).environment(\.tokens, theme(dark).tokens), out, "list-" + name, CGSize(width: 364, height: 660), dark: dark)
+    func list(_ m: Model, _ out: String, _ name: String, dark: Bool = false, scale: Double = 1) async throws {
+        let width = 364 * min(1.3, scale)
+        try await draw(ThingsList(model: m).frame(width: width).themedSurface(theme(dark)).environment(\.tokens, theme(dark).tokens), out, "list-" + name, CGSize(width: width, height: 660), dark: dark, scale: scale)
     }
 
-    func draw(_ m: Model, _ out: String, _ name: String, _ size: CGSize = CGSize(width: 1180, height: 720), dark: Bool = false) async throws {
-        try await draw(ContentView(model: m, theme: theme(dark)), out, name, size, dark: dark)
+    func draw(_ m: Model, _ out: String, _ name: String, _ size: CGSize = CGSize(width: 1180, height: 720), dark: Bool = false, scale: Double = 1) async throws {
+        try await draw(ContentView(model: m, theme: theme(dark)), out, name, size, dark: dark, scale: scale)
     }
 
-    func draw(_ root: some View, _ out: String, _ name: String, _ size: CGSize, dark: Bool) async throws {
+    func draw(_ root: some View, _ out: String, _ name: String, _ size: CGSize, dark: Bool, scale: Double = 1) async throws {
         _ = NSApplication.shared
         let window = ChromeWindow(contentRect: NSRect(origin: .zero, size: ChromeMetrics.windowSize(forBody: size)), theme: theme(dark), leading: [StripButton(glyph: .back, label: "")],
                                   trailing: [StripButton(glyph: .reload, label: "")], showsTitle: true)
         window.title = "Ahti"
-        window.setContent(root)
+        window.setContent(root.environment(\.panelTextScale, scale))
         try await Task.sleep(for: .milliseconds(700))
         let view = try #require(window.contentView)
         view.layoutSubtreeIfNeeded()

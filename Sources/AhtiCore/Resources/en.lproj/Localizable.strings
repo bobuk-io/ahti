@@ -57,8 +57,6 @@
 "up" = "up";
 "space" = "space";
 "mark" = "mark";
-"to Trash" = "to Trash";
-"delete" = "delete";
 "agent" = "agent";
 "Nothing big here" = "Nothing big here";
 "Empty" = "Empty";
@@ -121,25 +119,22 @@
 ", and %@ more" = ", and %@ more";
 
 /* ThingsList.swift */
-"Already back" = "Already back";
-"Already in the Trash" = "Already in the Trash";
-"View only" = "View only";
-"Nothing marked, %@ in the list" = "Nothing marked, %@ in the list";
-"%@. Marked %@ of %@%@" = "%@. Marked %@ of %@%@";
-"Will be freed" = "Will be freed";
-"Will be freed at most" = "Will be freed at most";
 "In the list · %@" = "In the list · %@";
 "Put Back" = "Put Back";
 "Put back from the Trash, ⌘Z" = "Put back from the Trash, ⌘Z";
-"%@ deletes it, past the Trash" = "%@ deletes it, past the Trash";
 "Sort Out with %@" = "Sort Out with %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Ask Jev about unclear folders: %@. Names are sent, not the contents.";
 "Mark What Is Suggested: %@" = "Mark What Is Suggested: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Marks what the agent suggests to remove. Mark personal things yourself.";
-", looks like %@" = ", looks like %@";
+"Already back" = "Already back";
+"Already in the Trash" = "Already in the Trash";
+"View only" = "View only";
 "Asking Jev…" = "Asking Jev…";
 "Checking git…" = "Checking git…";
+"to Trash" = "to Trash";
+"delete" = "delete";
+"%@ deletes it, past the Trash" = "%@ deletes it, past the Trash";
 "%@ of %@" = "%@ of %@";
 "Stopping…" = "Stopping…";
 "Putting back “%@”" = "Putting back “%@”";
@@ -331,6 +326,21 @@
 "Did not come back, still in the Trash" = "Did not come back, still in the Trash";
 "Strange name" = "Strange name";
 "%@ failed" = "%@ failed";
+
+/* RemovalSummary.swift */
+"%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again.";
+"%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first.";
+"%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.";
+"All of it comes back by itself: it downloads or builds again." = "All of it comes back by itself: it downloads or builds again.";
+"Nothing marked" = "Nothing marked";
+"Marked %@ of %@" = "Marked %@ of %@";
+"Counting what comes free…" = "Counting what comes free…";
+"Comes free when you empty the Trash." = "Comes free when you empty the Trash.";
+"At most. Comes free when you empty the Trash." = "At most. Comes free when you empty the Trash.";
+"Comes free at once." = "Comes free at once.";
+"At most. Comes free at once." = "At most. Comes free at once.";
+"Looks like %@, but shares space with clones." = "Looks like %@, but shares space with clones.";
+"%@ does this, past the Trash. It cannot be undone" = "%@ does this, past the Trash. It cannot be undone";
 
 /* Rules.swift */
 "A program may have kept settings and data here." = "A program may have kept settings and data here.";
@@ -595,7 +605,6 @@
 "Delete %@ simulator?|Delete %@ simulators?" = "Delete %@ simulator?|Delete %@ simulators?";
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Delete %@ simulator system?|Delete %@ simulator systems?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?";
-"%@ does this, past the Trash. It cannot be undone" = "%@ does this, past the Trash. It cannot be undone";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, but uv downloads the packages again. Ready environments usually stay as they are.";
 "%@, but uv tool install brings the programs back." = "%@, but uv tool install brings the programs back.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, but npm downloads the packages again. Projects stay as they are.";

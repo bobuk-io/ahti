@@ -28,19 +28,96 @@ struct Plot: Equatable {
     }
 }
 
+/// How wide the words on the map are. The same few are asked for at every move of the hand.
+@MainActor final class TextRuler {
+    private struct Key: Hashable { var text: String, size: Double, medium: Bool }
+    private var known: [Key: CGSize] = [:]
+    private var names: (layout: MapLabelLayout, points: [MapLabelLayout.Point], chosen: [String?], labels: [MapLabelLayout.Label])?
+
+    func size(_ text: String, _ size: Double, medium: Bool = false) -> CGSize {
+        let key = Key(text: text, size: size, medium: medium)
+        if let s = known[key] { return s }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: size, weight: medium ? .medium : .regular)
+        let s = (text as NSString).size(withAttributes: [.font: font])
+        if known.count > 5000 { known = [:] }
+        let out = CGSize(width: s.width.rounded(.up) + 1, height: s.height.rounded(.up))
+        known[key] = out
+        return out
+    }
+
+    /// Places the names again only when something about them has changed.
+    func labels(_ layout: MapLabelLayout, _ points: [MapLabelLayout.Point], selected: String?, hovered: String?) -> [MapLabelLayout.Label] {
+        if let names, names.layout == layout, names.points == points, names.chosen == [selected, hovered] { return names.labels }
+        let labels = layout.place(points, selected: selected, hovered: hovered) { size($0, MapText.name * layout.scale) }
+        names = (layout, points, [selected, hovered], labels)
+        return labels
+    }
+}
+
+/// The sizes of the text on the map, before the scale of the text.
+enum MapText { static let name = 12.0, tick = 11.0 }
+
+/// Everything on the map that has a place of its own: the words of the axes, the controls and the names.
+@MainActor struct MapWords {
+    struct Tick: Equatable { var text: String, frame: CGRect }
+    var ages: [Tick] = [], sizes: [Tick] = []
+    /// The handle of the corner and the way back to the whole map.
+    var controls: [CGRect] = []
+    var labels: [MapLabelLayout.Label] = []
+
+    init(_ plot: Plot, _ level: Level, selection: Item.ID? = nil, hovered: Item.ID? = nil, scale: Double = 1, ruler: TextRuler) {
+        let f = plot.frame, size = MapText.tick * scale
+        // The oldest first; a word that would run into the next one is left out.
+        for (d, name) in level.scale.ageLines(level.lens).reversed() {
+            let s = ruler.size(name, size), at = CGRect(x: plot.x(d) - s.width / 2, y: f.maxY + 18 - s.height / 2, width: s.width, height: s.height)
+            if ages.last.map({ at.maxX + 4 < $0.frame.minX }) ?? true { ages.append(Tick(text: name, frame: at)) }
+        }
+        if level.items.isEmpty { return }
+        // Enlarged words reach into the map: the dots stay where they are.
+        for n in level.scale.sizeLines(level.lens) {
+            let s = ruler.size(Amount.size(n), size)
+            let at = CGRect(x: max(2, f.minX - 12 - s.width), y: plot.y(n) - s.height / 2, width: s.width, height: s.height)
+            if sizes.allSatisfy({ !$0.frame.intersects(at) }) { sizes.append(Tick(text: Amount.size(n), frame: at)) }
+        }
+        let corner = CGPoint(x: plot.x(level.rest), y: plot.y(level.least))
+        if f.insetBy(dx: -1, dy: -1).contains(corner) { controls.append(CGRect(origin: corner, size: .zero).insetBy(dx: -15, dy: -15)) }
+        if level.lens.isClose {
+            let s = ruler.size(MapView.wayBack(level.lens), 12 * scale, medium: true), w = s.width + 26 * scale + 4, h = max(24 * scale, s.height) + 4
+            controls.append(CGRect(x: f.maxX - 4 - w, y: f.maxY - 4 - h, width: w, height: h))
+        }
+        // The two sides of the rule, as far as they are in view.
+        var bars: [CGRect] = []
+        let left = max(f.minX, corner.x), low = min(f.maxY, corner.y)
+        if left < f.maxX, low > f.minY {
+            if corner.x >= f.minX { bars.append(CGRect(x: left - 1, y: f.minY, width: 2, height: low - f.minY)) }
+            if corner.y <= f.maxY { bars.append(CGRect(x: left, y: low - 1, width: f.maxX - left, height: 2)) }
+        }
+        let points = level.items.compactMap { it -> MapLabelLayout.Point? in
+            let p = plot.point(it)
+            guard plot.shows(p) else { return nil }
+            return .init(id: it.id, name: it.name, at: p, listed: level.isListed(it))
+        }
+        let bounds = CGRect(x: f.minX, y: 2, width: f.width + 8, height: f.maxY - 2)
+        labels = ruler.labels(MapLabelLayout(bounds: bounds, blocked: controls + (ages + sizes).map(\.frame), bars: bars, scale: scale), points, selected: selection, hovered: hovered)
+    }
+}
+
 /// Every big thing is a dot by size and time since last use. The corner sets the rule.
 struct MapView: View {
     @Bindable var model: Model
     @State private var hovered: Item.ID?
     @State private var grabbed: CGPoint?
     @State private var pulled: CGSize?
+    @State private var ruler = TextRuler()
     @Environment(\.tokens) private var tokens
+    @Environment(\.panelTextScale) private var scale
 
     var body: some View {
         GeometryReader { geo in
             let level = model.level, plot = Plot(size: geo.size, scale: level.scale, lens: level.lens)
+            let words = MapWords(plot, level, selection: model.selection, hovered: hovered, scale: scale, ruler: ruler)
             ZStack(alignment: .topLeading) {
-                Canvas { ctx, _ in draw(ctx, plot, level) }
+                Canvas { ctx, _ in draw(ctx, plot, level, words) }
                     .contentShape(Rectangle())
                     .onContinuousHover { phase in
                         if case .active(let p) = phase { hovered = plot.nearest(p, level.items)?.id } else { hovered = nil }
@@ -76,8 +153,12 @@ struct MapView: View {
             .onEnded { _ in pulled = nil }
     }
 
+    static func wayBack(_ lens: Lens) -> String {
+        L("×\(lens.times.formatted(.number.precision(.fractionLength(lens.times < 10 ? 1 : 0)).locale(L10n.speech.locale))) · Whole Map")
+    }
+
     private func zoomed(_ plot: Plot, _ lens: Lens) -> some View {
-        Button(L("×\(lens.times.formatted(.number.precision(.fractionLength(lens.times < 10 ? 1 : 0)).locale(L10n.speech.locale))) · Whole Map")) { model.level.lens = .whole }
+        Button(Self.wayBack(lens)) { model.level.lens = .whole }
             .buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette(), height: 24))
             .background(tokens.panelColor, in: RoundedRectangle(cornerRadius: 6))
             .help(L("Show the whole map, ⌘0"))
@@ -131,22 +212,21 @@ struct MapView: View {
 
     // MARK: Drawing
 
-    private func draw(_ ctx: GraphicsContext, _ plot: Plot, _ level: Level) {
+    private func draw(_ ctx: GraphicsContext, _ plot: Plot, _ level: Level, _ words: MapWords) {
         let f = plot.frame, line = tokens.lineColor, ink = tokens.inkColor, muted = tokens.mutedColor, accent = tokens.accentColor
         func rule(_ a: CGPoint, _ b: CGPoint, _ c: Color, _ w: Double) { ctx.stroke(Path { $0.move(to: a); $0.addLine(to: b) }, with: .color(c), lineWidth: w) }
-        for (d, name) in level.scale.ageLines(level.lens) {
-            rule(CGPoint(x: plot.x(d), y: f.minY), CGPoint(x: plot.x(d), y: f.maxY), line, 0.5)
-            ctx.draw(Text(name).font(.system(size: 11).monospacedDigit()).foregroundStyle(muted), at: CGPoint(x: plot.x(d), y: f.maxY + 18))
+        func write(_ text: String, _ size: Double, _ c: Color, in r: CGRect) {
+            ctx.draw(Text(text).font(.system(size: size * scale).monospacedDigit()).foregroundStyle(c), at: CGPoint(x: r.midX, y: r.midY))
         }
+        for (d, _) in level.scale.ageLines(level.lens) { rule(CGPoint(x: plot.x(d), y: f.minY), CGPoint(x: plot.x(d), y: f.maxY), line, 0.5) }
+        for t in words.ages { write(t.text, MapText.tick, muted, in: t.frame) }
         if level.items.isEmpty { return }
-        for n in level.scale.sizeLines(level.lens) {
-            rule(CGPoint(x: f.minX, y: plot.y(n)), CGPoint(x: f.maxX, y: plot.y(n)), line, 0.5)
-            ctx.draw(Text(Amount.size(n)).font(.system(size: 11).monospacedDigit()).foregroundStyle(muted), at: CGPoint(x: f.minX - 12, y: plot.y(n)), anchor: .trailing)
-        }
+        for n in level.scale.sizeLines(level.lens) { rule(CGPoint(x: f.minX, y: plot.y(n)), CGPoint(x: f.maxX, y: plot.y(n)), line, 0.5) }
+        for t in words.sizes { write(t.text, MapText.tick, muted, in: t.frame) }
         let corner = CGPoint(x: plot.x(level.rest), y: plot.y(level.least))
         // Close up, dots and the rule go on behind the edges of the view.
-        var ctx = ctx
         let whole = ctx
+        var ctx = ctx
         ctx.clip(to: Path(f.insetBy(dx: -12, dy: -12)))
         let left = max(f.minX, corner.x), low = min(f.maxY, corner.y)
         if left < f.maxX, low > f.minY {
@@ -155,9 +235,6 @@ struct MapView: View {
             if corner.y <= f.maxY { rule(CGPoint(x: left, y: low), CGPoint(x: f.maxX, y: low), accent, 1.5) }
         }
         let seen = level.items.filter { plot.shows(plot.point($0)) }
-
-        var taken = seen.map { CGRect(origin: plot.point($0), size: .zero).insetBy(dx: -7, dy: -7) }
-        taken.append(CGRect(origin: corner, size: .zero).insetBy(dx: -15, dy: -15))
         // A stem goes down to what the removal gives back; the rest is shared with clones elsewhere.
         for it in seen where it.shares {
             let p = plot.point(it), end = min(f.maxY, plot.y(it.frees)), on = level.isListed(it)
@@ -165,8 +242,11 @@ struct MapView: View {
             rule(CGPoint(x: p.x, y: p.y + 6), CGPoint(x: p.x, y: end), color, 1)
             rule(CGPoint(x: p.x - 4, y: end), CGPoint(x: p.x + 4, y: end), color, 1.5)
         }
-        // Small first, so that the big ones lie on top; the rest is only a shadow of itself.
-        for it in seen.reversed() {
+        // Thin, slanted and without the colour of a kind: not the upright mark of a clone.
+        for l in words.labels { if let way = l.leader { rule(way.from, way.to, muted.opacity(l.id == model.selection ? 1 : 0.6), 0.75) } }
+        // Small first, so that the big ones lie on top; the rest is only a shadow of itself. What is
+        // pointed at and what is selected lie above any crowd.
+        func dot(_ it: Item) {
             let p: CGPoint = plot.point(it), on = level.isListed(it), chosen = it.id == model.selection || it.id == hovered
             let r = chosen ? 7.0 : 5.5
             let dot = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
@@ -176,39 +256,32 @@ struct MapView: View {
             ctx.stroke(dot, with: .color(color), lineWidth: 2)
             if it.id == model.selection { ctx.stroke(Path(ellipseIn: CGRect(x: p.x - 11, y: p.y - 11, width: 22, height: 22)), with: .color(accent), lineWidth: 2) }
         }
-        for it in seen.prefix(80) {
-            let on = level.isListed(it), p = plot.point(it)
-            let name = it.name.count > 26 ? "\(it.name.prefix(12))…\(it.name.suffix(12))" : it.name
-            let text = ctx.resolve(Text(name).font(.system(size: 12)).foregroundStyle(on ? ink : muted))
-            let s = text.measure(in: CGSize(width: 300, height: 40))
-            let spots: [CGPoint] = [CGPoint(x: p.x + 11, y: p.y - s.height / 2), CGPoint(x: p.x - 11 - s.width, y: p.y - s.height / 2),
-                         CGPoint(x: p.x - s.width / 2, y: p.y - 10 - s.height), CGPoint(x: p.x - s.width / 2, y: p.y + 10)]
-            guard let at = spots.first(where: { o in
-                let r = CGRect(origin: o, size: s)
-                return r.minX >= f.minX && r.maxX <= f.maxX + 8 && r.minY >= 0 && r.maxY <= f.maxY && !taken.contains { $0.intersects(r) }
-            }) else { continue }
-            taken.append(CGRect(origin: at, size: s).insetBy(dx: -2, dy: 0))
-            whole.draw(text, at: at, anchor: .topLeading)
+        seen.reversed().forEach(dot)
+        for id in [hovered, model.selection] { seen.first { $0.id == id }.map(dot) }
+        let listed = Set(seen.filter(level.isListed).map(\.id))
+        for l in words.labels {
+            let c = listed.contains(l.id) || l.id == model.selection ? ink : muted
+            whole.draw(Text(l.text).font(.system(size: MapText.name * scale).monospacedDigit()).foregroundStyle(c), at: CGPoint(x: l.frame.midX, y: l.frame.midY))
         }
     }
 
     private func card(_ it: Item, _ plot: Plot) -> some View {
-        let p = plot.point(it), w: CGFloat = 264
+        let p = plot.point(it), w: CGFloat = 264 * min(1.5, max(1, scale))
         let below = p.y < plot.size.height / 2
         let edge = w / 2 + 8
         let at = CGPoint(x: min(max(p.x, edge), max(edge, plot.size.width - edge)), y: below ? p.y + 16 : p.y - 16)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(it.name).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                Text(it.name).scaledFont(size: 13, weight: .semibold).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Text(Amount.size(it.bytes)).monospacedDigit()
             }
-            Text("\(it.what). \(Words.since(it)).").font(.system(size: 12))
-            if it.shares { Text(L("Frees \(Words.frees(it.frees)): some of the files are clones and share space with others.")).font(.system(size: 12)) }
-            Text(it.after).font(.system(size: 12)).foregroundStyle(tokens.mutedColor)
-            if let git = model.gitText(it) { Text(git).font(.system(size: 12)) }
-            if let a = model.advice[it.id] { Text(a.text).font(.system(size: 12)) }
-            if it.opens { Text(L("Double-click to look inside.")).font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
+            Text("\(it.what). \(Words.since(it)).").scaledFont(size: 12)
+            if it.shares { Text(L("Frees \(Words.frees(it.frees)): some of the files are clones and share space with others.")).scaledFont(size: 12) }
+            Text(it.after).scaledFont(size: 12).foregroundStyle(tokens.mutedColor)
+            if let git = model.gitText(it) { Text(git).scaledFont(size: 12) }
+            if let a = model.advice[it.id] { Text(a.text).scaledFont(size: 12) }
+            if it.opens { Text(L("Double-click to look inside.")).scaledFont(size: 11).foregroundStyle(tokens.mutedColor) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(12)

@@ -57,8 +57,6 @@
 "up" = "наверх";
 "space" = "пробел";
 "mark" = "отметить";
-"to Trash" = "в Корзину";
-"delete" = "удалить";
 "agent" = "агент";
 "Nothing big here" = "Больших вещей нет";
 "Empty" = "Здесь пусто";
@@ -121,25 +119,22 @@
 ", and %@ more" = ", и ещё %@";
 
 /* ThingsList.swift */
-"Already back" = "Уже на месте";
-"Already in the Trash" = "Уже в Корзине";
-"View only" = "Только просмотр";
-"Nothing marked, %@ in the list" = "Ничего не отмечено, в списке %@";
-"%@. Marked %@ of %@%@" = "%@. Отмечено %@ из %@%@";
-"Will be freed" = "Освободится";
-"Will be freed at most" = "Освободится, самое большее";
 "In the list · %@" = "В списке · %@";
 "Put Back" = "Вернуть";
 "Put back from the Trash, ⌘Z" = "Вернуть из Корзины, ⌘Z";
-"%@ deletes it, past the Trash" = "Удалит %@, минуя Корзину";
 "Sort Out with %@" = "Разобрать с %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Чат с агентом об этих вещах, ⌘J. Уйдут имена, папки, размеры и даты, не содержимое.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Спросить Jev о непонятных папках: %@. Уйдут имена, не содержимое.";
 "Mark What Is Suggested: %@" = "Отметить предложенное: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Отметит то, что агент предлагает убрать. Личное отмечайте сами.";
-", looks like %@" = ", на вид %@";
+"Already back" = "Уже на месте";
+"Already in the Trash" = "Уже в Корзине";
+"View only" = "Только просмотр";
 "Asking Jev…" = "Спрашиваю Jev…";
 "Checking git…" = "Проверяю git…";
+"to Trash" = "в Корзину";
+"delete" = "удалить";
+"%@ deletes it, past the Trash" = "Удалит %@, минуя Корзину";
 "%@ of %@" = "%@ из %@";
 "Stopping…" = "Останавливаю…";
 "Putting back “%@”" = "Возвращаю «%@»";
@@ -331,6 +326,21 @@
 "Did not come back, still in the Trash" = "Не вернулось, осталось в Корзине";
 "Strange name" = "Странное имя";
 "%@ failed" = "%@ не справился";
+
+/* RemovalSummary.swift */
+"%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "Отмечена %@ личная вещь. Сама она не появится снова.|Отмечены %@ личные вещи. Сами они не появятся снова.|Отмечено %@ личных вещей. Сами они не появятся снова.";
+"%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "Отмечена %@ непонятная вещь. Сначала загляните внутрь.|Отмечены %@ непонятные вещи. Сначала загляните внутрь.|Отмечено %@ непонятных вещей. Сначала загляните внутрь.";
+"%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Отмечена %@ программа. Её можно установить снова.|Отмечены %@ программы. Их можно установить снова.|Отмечено %@ программ. Их можно установить снова.";
+"All of it comes back by itself: it downloads or builds again." = "Всё это вернётся само: скачается или соберётся заново.";
+"Nothing marked" = "Ничего не отмечено";
+"Marked %@ of %@" = "Отмечено %@ из %@";
+"Counting what comes free…" = "Считаю, сколько освободится…";
+"Comes free when you empty the Trash." = "Освободится, когда вы очистите Корзину.";
+"At most. Comes free when you empty the Trash." = "Это самое большее. Освободится, когда вы очистите Корзину.";
+"Comes free at once." = "Освободится сразу.";
+"At most. Comes free at once." = "Это самое большее. Освободится сразу.";
+"Looks like %@, but shares space with clones." = "На вид %@, но часть места общая с клонами.";
+"%@ does this, past the Trash. It cannot be undone" = "Это сделает %@, минуя Корзину. Вернуть нельзя";
 
 /* Rules.swift */
 "A program may have kept settings and data here." = "Программа могла хранить здесь настройки и данные.";
@@ -595,7 +605,6 @@
 "Delete %@ simulator?|Delete %@ simulators?" = "Удалить %@ симулятор?|Удалить %@ симулятора?|Удалить %@ симуляторов?";
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Удалить %@ систему симуляторов?|Удалить %@ системы симуляторов?|Удалить %@ систем симуляторов?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Удалить %@ часть Android SDK?|Удалить %@ части Android SDK?|Удалить %@ частей Android SDK?";
-"%@ does this, past the Trash. It cannot be undone" = "Это сделает %@, минуя Корзину. Вернуть нельзя";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, но uv скачает пакеты снова. Готовые окружения обычно не страдают.";
 "%@, but uv tool install brings the programs back." = "%@, но программы ставятся снова командой uv tool install.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, но npm скачает пакеты снова. Проекты не пострадают.";

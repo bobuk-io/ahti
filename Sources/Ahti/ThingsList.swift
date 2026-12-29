@@ -11,21 +11,9 @@ struct ThingsList: View {
     @Environment(\.tokens) private var tokens
 
     var body: some View {
-        let level = model.level, listed = level.listed, marked = level.marked
+        let level = model.level, listed = level.listed
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Amount.size(model.work?.bytes ?? model.markedFrees)).font(.system(size: 20, weight: .semibold)).monospacedDigit().contentTransition(.numericText())
-                Text(model.work != nil ? (model.busy == .restore ? L("Already back") : L("Already in the Trash")) : level.sealed != nil ? L("View only") : marked.isEmpty ? L("Nothing marked, \(listed.count) in the list") : L("\(marked.allSatisfy(\.tied) ? L("Will be freed") : L("Will be freed at most")). Marked \(marked.count) of \(listed.count)\(looks)"))
-                    .font(.system(size: 12)).foregroundStyle(tokens.mutedColor)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .accessibilityElement(children: .combine)
-            .opacity(model.isReading ? 0 : 1)
-            .task(id: model.freesKey) { await model.countFrees() }
-
-            helpers.padding(.horizontal, 16).padding(.bottom, 12).opacity(model.isReading ? 0 : 1)
+            helpers.padding(.horizontal, 16).padding(.vertical, 12).opacity(model.isReading ? 0 : 1)
             tokens.lineColor.frame(height: 1)
 
             ScrollViewReader { scroll in
@@ -34,11 +22,15 @@ struct ThingsList: View {
                         MonoLabel(L("In the list · \(listed.count)"), size: 10, tracking: 1.4).foregroundStyle(tokens.mutedColor).padding(.horizontal, 4)
                         if !listed.isEmpty { card(listed, level) }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                 }
                 .focusable()
                 .focused($focused)
-                .onAppear { focused = true }
+                .onAppear {
+                    focused = true
+                    if let id = model.selection { scroll.scrollTo(id) }
+                }
                 .focusEffectDisabled()
                 .onKeyPress(.space) {
                     guard let it = model.selected else { return .ignored }
@@ -66,24 +58,17 @@ struct ThingsList: View {
             VStack(spacing: 8) {
                 if let note = model.note {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(note).font(.system(size: 12)).foregroundStyle(tokens.mutedColor).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(note).scaledFont(size: 12).foregroundStyle(tokens.mutedColor).frame(maxWidth: .infinity, alignment: .leading)
                         if !model.swept.isEmpty { Button(L("Put Back")) { Task { await model.undo() } }.buttonStyle(QuietButtonStyle(palette: palette, height: 24)).disabled(!model.isIdle).help(L("Put back from the Trash, ⌘Z")) }
                     }
                 }
-                if model.isChanging { WorkView(model: model) }
-                else if level.sealed == nil {
-                    Button { Task { await model.sweep() } } label: {
-                        Text(title).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(QuietButtonStyle(palette: palette, prominent: true, height: 34))
-                    .disabled(!model.canSweep)
-                    .help(level.tool.map { L("\($0.name) deletes it, past the Trash") } ?? "⌘⌫")
-                }
+                RemovalFooter(model: model)
             }
             .padding(16)
         }
         .animation(.spring(duration: 0.3, bounce: 0), value: model.work)
         .animation(.spring(duration: 0.3, bounce: 0), value: model.isChanging)
+        .task(id: model.freesKey) { await model.countFrees() }
     }
 
     private var palette: PickerPalette { tokens.pickerPalette() }
@@ -91,17 +76,18 @@ struct ThingsList: View {
     private func card(_ listed: [Item], _ level: Level) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(listed) { it in
-                ThingRow(item: it, marked: level.isMarked(it) && level.sealed == nil, locked: level.sealed != nil || !model.isIdle || it.fixed, advice: model.advice[it.id],
-                         git: model.gitText(it), unsaved: !model.gitRisks(it).isEmpty,
-                         toggle: { model.toggle(it) }, enter: { open(it) })
-                    .background(it.id == model.selection ? tokens.selectionColor : .clear)
-                    .overlay(alignment: .top) { if it.id != listed.first?.id { tokens.lineColor.frame(height: 1).padding(.horizontal, 12) } }
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { open(it) }
-                    .simultaneousGesture(TapGesture().onEnded { model.selection = it.id })
-                    .contextMenu { ThingMenu(model: model, item: it) }
-                    .accessibilityAddTraits(it.id == model.selection ? .isSelected : [])
-                    .id(it.id)
+                PickerRow(selected: it.id == model.selection, focused: focused && it.id == model.selection, palette: palette) {
+                    ThingRow(item: it, marked: level.isMarked(it) && level.sealed == nil, locked: level.sealed != nil || !model.isIdle || it.fixed, advice: model.advice[it.id],
+                             git: model.gitText(it), unsaved: !model.gitRisks(it).isEmpty,
+                             toggle: { model.toggle(it) }, enter: { open(it) })
+                }
+                .overlay(alignment: .top) { if it.id != listed.first?.id, it.id != model.selection { tokens.lineColor.frame(height: 1).padding(.horizontal, 12) } }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { open(it) }
+                .simultaneousGesture(TapGesture().onEnded { model.selection = it.id })
+                .contextMenu { ThingMenu(model: model, item: it) }
+                .accessibilityAddTraits(it.id == model.selection ? .isSelected : [])
+                .id(it.id)
             }
         }
         .background(tokens.elevatedColor)
@@ -132,17 +118,81 @@ struct ThingsList: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// How big the marked things look when clones hide the truth.
-    private var looks: String {
-        let bytes = model.level.marked.reduce(0) { $0 + $1.bytes }
-        return Double(model.markedFrees) < Double(bytes) * 0.9 ? L(", looks like \(Amount.size(bytes))") : ""
+    private func open(_ it: Item) { if it.opens { Task { await model.enter(it) } } else if it.placed { model.reveal(it) } }
+}
+
+/// The numbers, the risk and the button that acts on them, or how far that action is.
+struct RemovalFooter: View {
+    let model: Model
+    @Environment(\.tokens) private var tokens
+
+    var body: some View {
+        let summary = model.summary
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                if let work = model.work {
+                    figures(Amount.size(work.bytes), nil, model.busy == .restore ? L("Already back") : L("Already in the Trash"))
+                } else if model.level.sealed != nil {
+                    Text(L("View only")).scaledFont(size: 12).foregroundStyle(tokens.mutedColor)
+                } else if summary.isEmpty {
+                    Text(summary.count).scaledFont(size: 13, weight: .semibold)
+                } else {
+                    figures(summary.frees.map { Amount.size($0) } ?? "…", summary.count, summary.explanation)
+                    if let text = summary.warning { warning(text, summary.alarm.role) }
+                }
+            }
+            .opacity(model.isReading ? 0 : 1)
+            if model.isChanging { WorkView(model: model) }
+            else if model.level.sealed == nil {
+                let command = model.removal
+                Button { Task { await model.sweep() } } label: { Text(title).frame(maxWidth: .infinity) }
+                    .buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette(), prominent: true, height: 34, role: command.role))
+                    .disabled(!model.canSweep)
+                    .help(command.help ?? command.action)
+                    .accessibilityHint(summary.warning ?? "")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func figures(_ size: String, _ count: String?, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(size).scaledFont(size: 20, weight: .semibold).monospacedDigit().contentTransition(.numericText()).fixedSize()
+                Spacer(minLength: 0)
+                if let count { Text(count).scaledFont(size: 12).monospacedDigit().multilineTextAlignment(.trailing) }
+            }
+            Text(text).scaledFont(size: 12).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func warning(_ text: String, _ role: CommandRole) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let symbol = role.symbolName { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(text).lineLimit(5).fixedSize(horizontal: false, vertical: true)
+        }
+        .scaledFont(size: 12, weight: role == .normal ? .regular : .medium)
+        .foregroundStyle(tokens.pickerPalette().riskColor(for: role).map { Color(nsColor: $0) } ?? tokens.mutedColor)
+        .help(text)
+        .accessibilityElement(children: .combine)
     }
 
     private var title: String {
         model.busy == .ask ? L("Asking Jev…") : model.busy == .git ? L("Checking git…") : model.level.tool?.button ?? L("Move to Trash")
     }
+}
 
-    private func open(_ it: Item) { if it.opens { Task { await model.enter(it) } } else if it.placed { model.reveal(it) } }
+extension RemovalSummary.Alarm {
+    var role: CommandRole { switch self { case .none: .normal; case .warning: .warning; case .destructive: .destructive } }
+}
+
+extension Model {
+    /// The command of the button and of the hint under the map. The Trash gives things back, a program does not.
+    var removal: ShortcutHint {
+        guard let tool = level.tool else { return ShortcutHint("⌘⌫", L("to Trash"), help: "\(L("Move to Trash")), ⌘⌫") }
+        return ShortcutHint("⌘⌫", L("delete"), role: .destructive, help: L("\(tool.name) deletes it, past the Trash"))
+    }
 }
 
 /// What is being moved right now and how much is left. The spinner turns even while one big thing takes long.
@@ -165,7 +215,7 @@ struct WorkView: View {
                     .keyboardShortcut(.cancelAction).disabled(w.stopping).frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .font(.system(size: 12))
+        .scaledFont(size: 12)
         .accessibilityElement(children: .contain)
         .transition(.opacity)
     }
@@ -210,22 +260,22 @@ struct ThingRow: View {
             Toggle(item.name, isOn: Binding(get: { marked }, set: { _ in toggle() })).labelsHidden().toggleStyle(.checkbox).disabled(locked)
             Icon(item: item)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Text(item.name).scaledFont(size: 13, weight: .semibold).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 4) {
                     Circle().fill(item.care.color).frame(width: 6, height: 6)
                     Text("\(item.what), \(Amount.span(days: item.idle))").lineLimit(1)
                 }
-                .font(.system(size: 11)).foregroundStyle(tokens.mutedColor)
+                .scaledFont(size: 11).foregroundStyle(tokens.mutedColor)
                 if let git {
                     Label(git, systemImage: unsaved ? "exclamationmark.triangle.fill" : "arrow.triangle.branch").labelStyle(GitLabel())
-                        .font(.system(size: 11)).foregroundStyle(unsaved ? tokens.inkColor : tokens.mutedColor).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        .scaledFont(size: 11).foregroundStyle(unsaved ? tokens.inkColor : tokens.mutedColor).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }
-                if let advice { Text(advice.text).font(.system(size: 11)).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
+                if let advice { Text(advice.text).scaledFont(size: 11).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(Amount.size(item.bytes)).font(.system(size: 13)).foregroundStyle(marked ? tokens.inkColor : tokens.mutedColor)
-                if item.shares { Text(L("frees \(item.frees < 1_000_000 ? "0" : Amount.size(item.frees))")).font(.system(size: 11)).foregroundStyle(tokens.mutedColor) }
+                Text(Amount.size(item.bytes)).scaledFont(size: 13).foregroundStyle(marked ? tokens.inkColor : tokens.mutedColor)
+                if item.shares { Text(L("frees \(item.frees < 1_000_000 ? "0" : Amount.size(item.frees))")).scaledFont(size: 11).foregroundStyle(tokens.mutedColor) }
             }
             .monospacedDigit().fixedSize()
             Button(L("Inside"), systemImage: "chevron.forward", action: enter)
@@ -233,7 +283,7 @@ struct ThingRow: View {
                 .opacity(item.opens ? 1 : 0).disabled(!item.opens).accessibilityHidden(!item.opens)
         }
         .padding(.vertical, 8)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 4)
         .help("\(Words.since(item)). \(item.after)\(item.shares ? L(" Frees \(Words.frees(item.frees)): some of the files are clones and share space with others.") : "")\(git.map { " \($0)." } ?? "")\(advice.map { " " + $0.text } ?? "")")
     }
 }
@@ -241,20 +291,21 @@ struct ThingRow: View {
 /// The sign close to the first line.
 struct GitLabel: LabelStyle {
     func makeBody(configuration c: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) { c.icon.font(.system(size: 9)); c.title }
+        HStack(alignment: .firstTextBaseline, spacing: 4) { c.icon.scaledFont(size: 9); c.title }
     }
 }
 
 /// The icon Finder shows, or a symbol for what is not one file or folder of its own.
 struct Icon: View {
     let item: Item
+    @Environment(\.panelTextScale) private var scale
     @Environment(\.tokens) private var tokens
     var body: some View {
         Group {
             if item.order == nil, item.parts.isEmpty, !item.fixed { Image(nsImage: NSWorkspace.shared.icon(forFile: item.path)).resizable() }
             else { Image(systemName: item.symbol).foregroundStyle(tokens.mutedColor) }
         }
-        .frame(width: 24, height: 24)
+        .frame(width: 24 * scale, height: 24 * scale)
         .accessibilityHidden(true)
     }
 }
