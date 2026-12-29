@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "seq": 20,
-  "time": "2026-12-29T07:35:28Z",
+  "seq": 21,
+  "time": "2026-12-29T07:35:59Z",
   "session": "session-47e378cba275efd8c20dd4e97c2d107f",
   "agent": "agent-1f0e65532af7513a2aabd1398cb1722c",
   "branch": "task-7ccc79de97ab7925d9239518e6b75237",
-  "type": "other",
-  "changed": false
+  "type": "tool",
+  "changed": true
 }
