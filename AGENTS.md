@@ -2,7 +2,6 @@
 
 - Ahti finds what takes space on a Mac and has not been used for long, shows it on a map (size
   against time without use) and moves it to the Trash. Bundle identifier `io.bobuk.ahti`.
-  `blood/` is the first version, in the Blood language; it has its own README.
 - Shared UI and infrastructure come from BobukKit, a SwiftPM package pinned in `Package.resolved`;
   read `README.md`, `AGENTS.md` and `COOKBOOK.md` in `.build/checkouts/BobukKit/` (read-only; there
   after `Scripts/update_bobukkit.sh --locked`) before adding windows, controls, processes or chat

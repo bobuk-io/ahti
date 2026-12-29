@@ -11,5 +11,4 @@ dist/
 *.mobileprovision
 __pycache__/
 /design/
-/.toolchain/
 /.folio/

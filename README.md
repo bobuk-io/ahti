@@ -138,7 +138,6 @@ lets the real npm, uv, simctl and sdkmanager remove one thing each from a prepar
 moves made-up folders to the real Trash and back.
 
 Windows, themes and controls come from [BobukKit](https://github.com/bobuk-io/BobukKit), pinned in `Package.resolved`.
-The first version, in the Blood language, is in `blood/`.
 
 ## License
 
