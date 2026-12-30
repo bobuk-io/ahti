@@ -7,7 +7,7 @@ status = "open"
 head = "df9422c4b21d47c1b7e33c20ae8cf96e3b5f44fc"
 ready_head = "d48fcda04771fbddc7dcef0316f81a3eaf9c9c97"
 parent = "task-b2fb67abb09848103b343bc093825fa1"
-parent_head = "df9422c4b21d47c1b7e33c20ae8cf96e3b5f44fc"
+parent_head = "8f084671ec32a011300ddd041e7fe99455c5340e"
 
 [[revisions]]
 n = 1
