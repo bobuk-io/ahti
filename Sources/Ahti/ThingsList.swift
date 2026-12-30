@@ -108,6 +108,9 @@ struct ThingsList: View {
                         .help(L("Ask Jev about unclear folders: \(model.unknown.count). Names are sent, not the contents."))
                 }
             }
+            Button(L("What Grew")) { model.showGrowth() }
+                .disabled(!model.scanned)
+                .help(L("What has changed on the disk between two scans, ⌘G"))
             if !model.suggested.isEmpty {
                 Button(L("Mark What Is Suggested: \(model.suggested.count)")) { model.markSuggested() }
                     .disabled(!model.isIdle)

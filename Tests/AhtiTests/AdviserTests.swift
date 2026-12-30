@@ -144,7 +144,7 @@ import Testing
     /// The real sandbox of the Mac on a made-up home folder.
     @Test func theAgentCannotReadThePersonsFoldersOrChangeThem() throws {
         let h = try Home()
-        try h.file("Projects/a.txt"); try h.file(".ssh/id"); try h.file(".codex/auth"); try h.file(".zzz/f")
+        try h.file("Projects/a.txt"); try h.file(".ssh/id"); try h.file(".codex/auth"); try h.file(".zzz/f"); try h.file("Library/Application Support/Ahti/history/scan")
         let fake = try h.file("Library/bin/agent")
         try "#!/bin/sh\n".write(toFile: fake, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake)
@@ -164,6 +164,7 @@ import Testing
         #expect(try !run("/bin/cat", h.places.home + "/Projects/a.txt"))
         #expect(try !run("/bin/cat", h.places.home + "/.ssh/id"))
         #expect(try !run("/bin/ls", h.places.home + "/Projects"))
+        #expect(try !run("/bin/cat", h.places.home + "/Library/Application Support/Ahti/history/scan"))
         #expect(try !run("/usr/bin/osascript", "-e", "return 1"))
         #expect(try !run("/usr/bin/open", "-Ra", "Finder"))
         // Temporary folders are open to an agent, and the made-up home lies in one, so writing is judged by the profile.

@@ -25,6 +25,7 @@
 "Up · ⌘↑" = "Вгору · ⌘↑";
 "Read the disk again · ⌘R" = "Перевірити диск заново · ⌘R";
 "Settings" = "Налаштування";
+"What Grew" = "Що виросло";
 "Ahti · %@ free" = "Ahti · вільно %@";
 "Hide List" = "Сховати список";
 "Show List" = "Показати список";
@@ -125,6 +126,55 @@
 "Personal among the marked: %@." = "Серед позначеного особисте: %@.";
 ", and %@ more" = ", і ще %@";
 
+/* ScanHistoryView.swift */
+"This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "Цю перевірку не збережено: її запис займає %@, а на всю історію відведено %@. Попередні перевірки на місці.";
+"This scan was not saved. %@" = "Цю перевірку не збережено. %@";
+"This scan was not saved: the home folder could not be read." = "Цю перевірку не збережено: не вдалося прочитати домашню папку.";
+"The scan could not be deleted." = "Не вдалося видалити перевірку.";
+"Some scans could not be deleted." = "Деякі перевірки не вдалося видалити.";
+"The scan of %@ cannot be read. Choose another one." = "Перевірка не читається: %@. Виберіть іншу.";
+"Only Ahti's own record goes. The folders it tells of stay as they are." = "Видалиться лише запис самого Ahti. Папки, про які він розповідає, залишаться як є.";
+"Delete the scan of %@?" = "Видалити перевірку: %@?";
+"Delete all saved scans?" = "Видалити всі збережені перевірки?";
+"Earlier scan" = "Раніша перевірка";
+"Later scan" = "Пізніша перевірка";
+"Grew" = "Виросло";
+"Shrank" = "Зменшилося";
+"These are sizes on the disk. How much a removal would free is another number: the map shows it." = "Це розміри на диску. Скільки звільнить видалення — інше число, його показує карта.";
+"%@, cannot be read" = "%@, не читається";
+"at least %@" = "щонайменше %@";
+"Nothing that can be compared has changed." = "З того, що можна порівняти, нічого не змінилося.";
+"Changed · %@" = "Змінилося · %@";
+"Cannot be compared · %@" = "Не можна порівняти · %@";
+"No scans yet" = "Перевірок ще немає";
+"Nothing to compare yet" = "Поки немає з чим порівняти";
+"The scan of %@ is saved. After the next one Ahti shows here what has grown since." = "Першу перевірку збережено: %@. Після наступної Ahti покаже тут, що виросло відтоді.";
+"Ahti saves every finished scan. From the second one on it shows here what has grown." = "Ahti зберігає кожну завершену перевірку диска. Починаючи з другої тут видно, що виросло.";
+"Saved scans: %@, %@" = "Збережені перевірки: %@, %@";
+"Cannot be read" = "Не читається";
+"Delete the scan of %@" = "Видалити перевірку: %@";
+"The history stays on this Mac: names, folders, sizes and dates, never what is in a file. Ahti keeps up to %@ scans and %@, then the oldest one goes." = "Історія залишається на цьому Mac: імена, папки, розміри й дати, але не вміст файлів. Ahti зберігає не більше %@ перевірок і %@, потім зникає найстаріша.";
+"Delete All…" = "Видалити всі…";
+"%@ folder could be read only in the later scan. What is in it may not be new.|%@ folders could be read only in the later scan. What is in them may not be new." = "%@ папку вдалося прочитати лише в пізнішій перевірці. Її вміст може бути не новим.|%@ папки вдалося прочитати лише в пізнішій перевірці. Їхній вміст може бути не новим.|%@ папок вдалося прочитати лише в пізнішій перевірці. Їхній вміст може бути не новим.";
+"%@ folder could be read only in the earlier scan. What is in it may still be there.|%@ folders could be read only in the earlier scan. What is in them may still be there." = "%@ папку вдалося прочитати лише в ранішій перевірці. Її вміст міг нікуди не подітися.|%@ папки вдалося прочитати лише в ранішій перевірці. Їхній вміст міг нікуди не подітися.|%@ папок вдалося прочитати лише в ранішій перевірці. Їхній вміст міг нікуди не подітися.";
+"%@ folder could not be read in either scan, so nothing is known about it.|%@ folders could not be read in either scan, so nothing is known about them." = "%@ папку не вдалося прочитати в жодній із перевірок, про неї нічого не відомо.|%@ папки не вдалося прочитати в жодній із перевірок, про них нічого не відомо.|%@ папок не вдалося прочитати в жодній із перевірок, про них нічого не відомо.";
+"The two scans did not look in the same places. Only what both have seen is compared." = "Перевірки дивилися не в ті самі місця. Порівнюється лише те, що бачили обидві.";
+"not there" = "немає";
+"under %@" = "менше %@";
+"not read" = "не прочитано";
+"not looked at" = "не перевірялося";
+"New since the earlier scan" = "З'явилося після ранішої перевірки";
+"No longer there" = "Уже не знайдено";
+"Was too small for the map before" = "Раніше було замалим для карти";
+"Now too small for the map" = "Тепер замале для карти";
+"Was small or not there: the earlier scan did not note which" = "Було малим, або його не було: раніша перевірка цього не записала";
+"Now small or not there: the later scan did not note which" = "Стало малим, або його більше немає: пізніша перевірка цього не записала";
+"Some or all of it could be read in only one of the scans" = "Цілком або частково прочитано лише в одній із перевірок";
+"Only one of the scans looked everywhere here" = "Лише одна з перевірок дивилася тут скрізь";
+"Its files have names in other folders too and may have been counted there" = "Його файли мають імена і в інших папках: їх могли порахувати там";
+"One of the scans did not note enough about it" = "Одна з перевірок записала про це замало";
+"A part of it could not be read" = "Частину не вдалося прочитати";
+
 /* ThingsList.swift */
 "In the list · %@" = "У списку · %@";
 "Put Back" = "Повернути";
@@ -132,6 +182,7 @@
 "Sort Out with %@" = "Розібрати з %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Чат з агентом про ці речі, ⌘J. Надсилаються імена, папки, розміри й дати, не вміст.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Запитати Jev про незрозумілі папки: %@. Надсилаються імена, не вміст.";
+"What has changed on the disk between two scans, ⌘G" = "Що змінилося на диску між двома перевірками, ⌘G";
 "Mark What Is Suggested: %@" = "Позначити запропоноване: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Позначить те, що агент пропонує прибрати. Особисте позначайте самі.";
 "Already back" = "Уже на місці";
@@ -344,7 +395,6 @@
 /* Removal.swift */
 "Only its own program removes this" = "Це прибирає лише власна програма";
 "Open it and choose inside" = "Відкрийте та виберіть усередині";
-"No longer there" = "Уже не знайдено";
 "Changed since the disk was read" = "Змінилося після перевірки диска";
 "This is a link now" = "Тепер це посилання";
 "The emulator is running, close it first" = "Емулятор запущено, спершу закрийте його";

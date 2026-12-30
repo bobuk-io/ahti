@@ -1,3 +1,4 @@
+import BobukCore
 import CoreServices
 import Foundation
 
@@ -249,22 +250,37 @@ public struct Places: Sendable {
     /// The path below the home folder, or nil for anything outside it.
     public func rel(_ path: String) -> String? { path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil }
 
+    /// Where Ahti keeps what it has seen in earlier scans.
+    public var history: URL { AppPaths(supportFolder: "Ahti", home: URL(fileURLWithPath: home, isDirectory: true)).file("history") }
+
     public var free: UInt64 {
         let v = try? URL(fileURLWithPath: home).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return UInt64(max(0, v?.volumeAvailableCapacityForImportantUsage ?? 0))
     }
 }
 
+/// A finished reading of the disk: the things for the map, and all that was seen on the way to them.
+public struct Scan: Sendable {
+    public var items: [Item]
+    let date: Date
+    /// Nil when the folder could not be read; `gaps` says why.
+    let home: Big?, apps: Big?
+    let gaps: Set<Gap>
+}
+
 /// The big things of the whole Mac, as fast as the disk can tell. Blocks. What is slow to learn comes
 /// after: `Item.askSpotlight`, `systems` and `Walker.ties`.
-public func scan(_ places: Places, progress: Tally, now: Date = .now) -> [Item] {
-    let now = Int(now.timeIntervalSince1970)
+public func scan(_ places: Places, progress: Tally, now date: Date = .now) -> Scan {
+    let now = Int(date.timeIntervalSince1970)
     var picking = Picking(root: places.home, now: now)
-    let walker = Walker(progress: progress, keep: .big(smallest), ties: false)
+    let walker = Walker(progress: progress, keep: .big(smallest), ties: false, notes: true)
     // What an agent's folder hides is still a part of its size.
-    if let big = walker.survey(places.home, skip: { Agent.of($0) == nil && Rules.home($0, dir: true).how == .hide }) { picking.pick(big) }
-    if let big = walker.survey(places.apps) { picking.pickApps(big, places.apps) }
-    return picking.out.filter { $0.bytes >= smallest }.map { var it = $0; it.tied = false; it.nameBackup(now: now); return it }.sorted { $0.bytes > $1.bytes }
+    let home = walker.survey(places.home, skip: { Agent.of($0) == nil && Rules.home($0, dir: true).how == .hide })
+    if let home { picking.pick(home) }
+    let apps = walker.survey(places.apps)
+    if let apps { picking.pickApps(apps, places.apps) }
+    let items = picking.out.filter { $0.bytes >= smallest }.map { var it = $0; it.tied = false; it.nameBackup(now: now); return it }.sorted { $0.bytes > $1.bytes }
+    return Scan(items: items, date: date, home: home, apps: apps, gaps: progress.gaps)
 }
 
 /// The systems of the simulators, as Xcode knows them. Blocks.

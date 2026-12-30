@@ -18,6 +18,7 @@ cask "ahti" do
 
   zap trash: [
     "~/Library/Application Support/Ahti/agent",
+    "~/Library/Application Support/Ahti/history",
     "~/Library/Preferences/io.bobuk.ahti.plist",
     "~/Library/Saved Application State/io.bobuk.ahti.savedState",
   ]

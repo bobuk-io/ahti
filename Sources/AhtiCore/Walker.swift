@@ -21,6 +21,11 @@ public final class Big: @unchecked Sendable {
     /// Of everything below, whatever was worth keeping.
     var finds = Finds()
     public var kids: [Big] = []
+    /// Everything else that lies right here, when the walk takes notes: enough to say later what was not here.
+    var small: [Small] = []
+    /// There was more of it than was noted.
+    var crowded = false
+    struct Small: Sendable { var name: String, bytes: UInt64 }
     init(_ name: String) { self.name = name }
     subscript(_ kid: String) -> Big? { kids.first { $0.name == kid } }
     /// Everything exactly `depth` folders below, with its path from here.
@@ -62,17 +67,42 @@ public struct Finds: Sendable, Equatable {
     }
 }
 
+/// A place whose contents, or some of them, the walk does not know, and why.
+public struct Gap: Codable, Hashable, Sendable {
+    public enum Why: String, Codable, Sendable {
+        /// macOS let nobody in.
+        case closed
+        case failed
+        /// Another disk is mounted there.
+        case elsewhere
+        /// The rules keep out of it.
+        case hidden
+    }
+    public var path: String, why: Why
+    /// It was meant to be read; otherwise it never was a part of the scan.
+    public var isUnread: Bool { why == .closed || why == .failed }
+}
+
 /// What a walk has seen so far; also stops it.
 public final class Tally: Sendable {
     public struct Count: Sendable { public var files = 0, bytes: UInt64 = 0, closed = 0; public init() {} }
-    private struct State { var count = Count(); var stop = false; var links: Set<UInt64> = [] }
+    private struct State { var count = Count(); var stop = false; var links: Set<UInt64> = []; var gaps: Set<Gap> = [] }
     private let state = OSAllocatedUnfairLock(initialState: State())
     public init() {}
     public var count: Count { state.withLock { $0.count } }
     public var stopped: Bool { state.withLock { $0.stop } }
     public func stop() { state.withLock { $0.stop = true } }
     func add(files: Int, bytes: UInt64) { state.withLock { $0.count.files += files; $0.count.bytes += bytes } }
-    func addClosed() { state.withLock { $0.count.closed += 1 } }
+    /// Where it did not look, path by path.
+    public var gaps: Set<Gap> { state.withLock { $0.gaps } }
+    func add(gap path: String, _ why: Gap.Why) {
+        state.withLock { s in
+            s.gaps.insert(Gap(path: path, why: why))
+            if why == .closed { s.count.closed += 1 }
+        }
+    }
+    /// After a failed call. What has just gone is no gap: it is not there.
+    func addGap(_ path: String, errno code: Int32) { if code != ENOENT { add(gap: path, code == EACCES || code == EPERM ? .closed : .failed) } }
     /// A file with several names takes its space once.
     func firstName(of ino: UInt64) -> Bool { state.withLock { $0.links.insert(ino).inserted } }
 }
@@ -89,12 +119,16 @@ public struct Walker: Sendable {
     /// Asking what a file shares with its clones makes the walk two to four times slower: APFS looks
     /// it up file by file. Without it a clone counts as if its space were its own.
     let ties: Bool
-    public init(progress: Tally, keep: Keep, ties: Bool = true) { self.progress = progress; self.keep = keep; self.ties = ties }
+    /// Also notes the names and sizes of what is not kept, in the folders that are.
+    let notes: Bool
+    public init(progress: Tally, keep: Keep, ties: Bool = true, notes: Bool = false) { self.progress = progress; self.keep = keep; self.ties = ties; self.notes = notes }
 
     /// Measured on 26 000 files: 4 threads take 0.16 s, 16 take 1.3 s waiting for each other in APFS.
     static let workers = 4
     /// The first levels are listed at once, everything below them is one job per folder.
     static let fan = 3
+    /// More small things than this are not noted in one folder.
+    static let most = 20_000
 
     final class Scratch { let bytes = UnsafeMutableRawBufferPointer.allocate(byteCount: 256 * 1024, alignment: 8); deinit { bytes.deallocate() } }
 
@@ -108,19 +142,25 @@ public struct Walker: Sendable {
         up.ties.merge(kid.ties)
         up.newest = max(up.newest, kid.newest)
         up.finds.merge(kid.finds)
-        if kept(kid.bytes, at: depth) { up.kids.append(kid) } else { kid.ties = Ties() }
+        if kept(kid.bytes, at: depth) { up.kids.append(kid) } else { kid.ties = Ties(); note(kid.name, kid.bytes, in: up) }
+    }
+
+    private func note(_ name: String, _ bytes: UInt64, in up: Big) {
+        guard notes else { return }
+        if up.small.count < Self.most { up.small.append(.init(name: name, bytes: bytes)) } else { up.crowded = true }
     }
 
     /// One folder: its own files added up, its subfolders by name.
     private func list(_ path: String, _ name: String, dev: Int32, at depth: Int, _ scratch: Scratch) -> (Big, [String])? {
         let fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else {
-            if errno == EACCES || errno == EPERM { progress.addClosed() }
+            progress.addGap(path, errno: errno)
             return nil
         }
         defer { close(fd) }
         var st = stat()
-        guard fstat(fd, &st) == 0, dev == 0 || st.st_dev == dev else { return nil }
+        guard fstat(fd, &st) == 0 else { progress.addGap(path, errno: errno); return nil }
+        guard dev == 0 || st.st_dev == dev else { progress.add(gap: path, .elsewhere); return nil }
         let big = Big(name)
         big.dev = st.st_dev
         big.ino = st.st_ino
@@ -135,7 +175,7 @@ public struct Walker: Sendable {
             let n = getattrlistbulk(fd, &want, scratch.bytes.baseAddress!, scratch.bytes.count, extended)
             if n < 0 {
                 if errno == EINTR { continue }
-                if errno == EACCES || errno == EPERM { progress.addClosed() }
+                progress.addGap(path, errno: errno == ENOENT ? EIO : errno)
                 big.finds.unread = true
                 break
             }
@@ -143,10 +183,10 @@ public struct Walker: Sendable {
             var entry = UnsafeRawPointer(scratch.bytes.baseAddress!)
             for _ in 0..<n {
                 defer { entry += Int(entry.loadUnaligned(as: UInt32.self)) }
-                guard let e = Entry(entry) else { big.finds.unread = true; continue }
+                guard let e = Entry(entry) else { big.finds.unread = true; progress.add(gap: path, .failed); continue }
                 big.marks.formUnion(.of(e.name))
                 switch e.name {
-                case "": big.finds.unread = true
+                case "": big.finds.unread = true; progress.add(gap: path, .failed)
                 case "HEAD": history |= 1
                 case "objects": history |= 2
                 case "refs": history |= 4
@@ -167,7 +207,11 @@ public struct Walker: Sendable {
                 big.newest = max(big.newest, newest)
                 let isKey = Finds.isKey(label)
                 if isKey { big.finds.keys.append("\(path)/\(label)") }
-                guard e.kind == 1, !label.isEmpty, kept(disk, at: depth) else { continue }
+                guard e.kind == 1, !label.isEmpty, kept(disk, at: depth) else {
+                    // A link holds a place, but it is not the thing that may have stood there.
+                    if e.kind != 5, !label.isEmpty { note(label, disk, in: big) }
+                    continue
+                }
                 let kid = Big(label)
                 kid.bytes = disk
                 tie(kid)
@@ -205,8 +249,8 @@ public struct Walker: Sendable {
         while at < todo.count, !progress.stopped {
             let (rel, name, up, depth) = todo[at]
             at += 1
-            if skip(rel) { continue }
             let path = "\(root)/\(rel)"
+            if skip(rel) { progress.add(gap: path, .hidden); continue }
             if depth >= Self.fan {
                 jobs.append(spots.count)
                 spots.append(Spot(up: up, path: path, depth: depth, big: nil))

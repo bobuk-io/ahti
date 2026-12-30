@@ -106,6 +106,10 @@ struct Level {
     private let remover: Remover
     private let key: @Sendable () -> String
     private let mac: Mac
+    /// The finished scans and what has changed between two of them.
+    let history: WhatGrew
+    /// Opens the window with it; set by the app.
+    @ObservationIgnored var showGrowth: () -> Void = {}
     private var progress = Tally()
 
     init(places: Places = .current, remover: Remover? = nil, key: @escaping @Sendable () -> String = JevKey.read, mac: Mac = .live) {
@@ -114,7 +118,9 @@ struct Level {
         self.remover = remover ?? Remover(places: places)
         self.key = key
         self.mac = mac
+        history = WhatGrew(places: places)
     }
+    func named(_ it: Item) -> Item { mac.named(it) }
 
     var level: Level { get { levels[levels.count - 1] } set { levels[levels.count - 1] = newValue } }
     var selected: Item? { level.items.first { $0.id == selection } }
@@ -163,10 +169,10 @@ struct Level {
         learner?.cancel()
         asker?.cancel()
         let paths = added.keys.sorted()
-        guard let (found, more) = await read(.scan, { progress in
+        guard let (seen, more) = await read(.scan, { progress in
             (AhtiCore.scan(places, progress: progress), paths.compactMap { Named.thing($0, places, progress: progress, ties: false) })
         }) else { return learn() }
-        let old = levels[0]
+        let old = levels[0], found = seen.items
         levels = [Level(items: found.map(mac.named).map(advised), least: old.least, rest: old.rest, scale: .fitting(found, whole: true), lens: old.lens, chosen: old.chosen, pinned: old.pinned, settled: false)]
         added = [:]
         for it in more { _ = place(it) }
@@ -177,6 +183,8 @@ struct Level {
         scanned = true
         askDocker()
         learn()
+        // Only a scan that has come to its end gets here.
+        history.keep(seen)
     }
 
     /// Apart from the learning: a Docker that hangs holds up nothing else.
@@ -219,7 +227,7 @@ struct Level {
     }
 
     /// For the tests: waits until everything is known.
-    func learned() async { await learner?.value; await asker?.value; await dockerReader?.value }
+    func learned() async { await learner?.value; await asker?.value; await dockerReader?.value; await history.done() }
 
     private func learnAll() async {
         let items = levels[0].items

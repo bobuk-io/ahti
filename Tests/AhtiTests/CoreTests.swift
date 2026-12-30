@@ -142,9 +142,125 @@ final class Home {
         defer { chmod("\(h.places.home)/a/b", 0o755) }
         let p = Tally()
         _ = Walker(progress: p, keep: .children).survey(h.places.home)
-        #expect(p.count.closed == 1)
+        #expect(p.count.closed == 1 && p.gaps == [Gap(path: "\(h.places.home)/a/b", why: .closed)])
+        // What is too small to be kept is noted beside what is, a link is not, and what the rules keep out of has its own reason.
+        try h.file("big", 900_000); try h.file("a/d/x", 5000); try h.file("private/y")
+        try FileManager.default.createSymbolicLink(atPath: "\(h.places.home)/link", withDestinationPath: h.places.home)
+        let q = Tally(), home = try #require(Walker(progress: q, keep: .big(500_000), ties: false, notes: true).survey(h.places.home, skip: { $0 == "private" }))
+        #expect(home.kids.map(\.name) == ["big"] && home.small.map(\.name) == ["a"] && home.small[0].bytes >= 5000 && !home.crowded)
+        #expect(q.gaps == [Gap(path: "\(h.places.home)/a/b", why: .closed), Gap(path: "\(h.places.home)/private", why: .hidden)] && q.count.closed == 1)
         let stopped = Tally(); stopped.stop()
         #expect(Walker(progress: stopped, keep: .children).survey(h.places.home) == nil)
+    }
+}
+
+@Suite struct ScanHistoryTests {
+    typealias Spot = Snapshot.Spot
+    static let mb: UInt64 = 1_000_000
+    func thing(_ name: String, _ mb: UInt64, elsewhere: UInt64? = nil) -> Spot { Spot(name: name, bytes: mb * Self.mb, thing: true, elsewhere: elsewhere.map { $0 * Self.mb }) }
+    func small(_ name: String, _ mb: UInt64) -> Spot { Spot(name: name, bytes: mb * Self.mb) }
+    func folder(_ name: String, _ kids: [Spot], crowded: Bool? = nil) -> Spot { Spot(name: name, bytes: kids.reduce(0) { $0 + $1.bytes }, kids: kids, crowded: crowded) }
+    func shot(_ at: Int, _ kids: [Spot], gaps: [(String, Gap.Why)] = [], least: UInt64 = smallest, apps: Bool = true) -> Snapshot {
+        Snapshot(at: at, least: least, roots: [.init(path: "/h", spot: folder("h", kids))] + (apps ? [.init(path: "/apps", spot: folder("apps", []))] : []), gaps: gaps.map { Gap(path: "/h/" + $0.0, why: $0.1) })
+    }
+    func change(_ a: Snapshot, _ b: Snapshot, _ path: String) -> Growth.Change? { let g = Growth(from: a, to: b); return (g.changes + g.unclear).first { $0.path == "/h/" + path } }
+
+    @Test func theLargestIncreaseComesFirstAndNothingCountsTwice() {
+        let a = shot(1, [thing("grew", 300), thing("shrank", 900), thing("gone", 400), thing("same", 500), small("rises", 150), thing("falls", 250), thing("work", 1000)])
+        // `work` is in use now, so the map shows its parts; the whole of it stands for them.
+        let b = shot(2, [thing("grew", 800), thing("shrank", 600), thing("new", 700), Spot(name: "same", bytes: 500 * Self.mb + 4096, thing: true), thing("rises", 260), small("falls", 190),
+                         folder("work", [thing("old", 900), thing("fresh", 300)])])
+        let g = Growth(from: a, to: b)
+        #expect(g.changes.map(\.path) == ["new", "grew", "work", "rises", "falls", "shrank", "gone"].map { "/h/" + $0 })
+        #expect(g.changes.map { ($0.delta ?? 0) / 1_000_000 } == [700, 500, 200, 110, -60, -300, -400])
+        #expect(g.changes.map(\.kind) == [.appeared, .grew, .grew, .grew, .shrank, .shrank, .gone] && g.changes.filter(\.crossed).map(\.path) == ["/h/rises", "/h/falls"])
+        #expect(g.changes[0].before == .none && g.changes[6].after == .none && g.same == 1 && g.unclear.isEmpty && !g.scopeDiffers)
+        #expect(g.sum(up: true).bytes == 1510 * Self.mb && g.sum(up: false).bytes == 760 * Self.mb && !g.sum(up: true).isAtLeast)
+    }
+
+    @Test func onlyWhatBothScansSawIsCompared() {
+        let x = shot(1, [thing("x", 300)]), none = shot(2, [])
+        // Not read, or not looked at, is neither new nor gone, and never a zero.
+        #expect(change(shot(1, [], gaps: [("x", .closed)]), x, "x") == .init(path: "/h/x", before: .unread, after: .exact(300 * Self.mb), kind: .unclear(.access)))
+        #expect(change(x, shot(2, [], gaps: [("x", .hidden)]), "x")?.kind == .unclear(.scope) && change(x, shot(2, [], gaps: [("x", .failed)]), "x")?.after == .unread)
+        #expect(change(x, none, "x")?.kind == .gone)
+        // A part that was closed in one of them explains any difference; closed in both, the rest can be compared.
+        let shut: [(String, Gap.Why)] = [("x/in", .closed)], grown = [thing("x", 900)]
+        #expect(change(x, shot(2, grown, gaps: shut), "x")?.kind == .unclear(.access))
+        let both = change(shot(1, [thing("x", 300)], gaps: shut), shot(2, grown, gaps: shut), "x")
+        #expect(both?.kind == .grew && both?.partly == true)
+        // The folder was too small to be written down, or there was too much in it: only a limit is known.
+        let deep = shot(2, [folder("p", [thing("x", 300)])])
+        let rose = change(shot(1, [small("p", 50)]), deep, "p/x"), fell = change(deep, shot(3, [folder("p", [small("y", 201)], crowded: true)]), "p/x")
+        #expect(rose?.kind == .rose && rose?.before == .below(50 * Self.mb) && rose?.delta == 250_000_000)
+        #expect(fell?.kind == .fell && fell?.after == .below(smallest) && fell?.delta == -100_000_000)
+        #expect(change(shot(1, [small("p", 400)]), deep, "p/x")?.kind == .unclear(.detail))
+        // Hard links count where they are met first.
+        #expect(change(x, shot(2, [thing("x", 500, elsewhere: 250)]), "x")?.kind == .unclear(.names) && change(x, shot(2, [thing("x", 900, elsewhere: 250)]), "x")?.kind == .grew)
+        // Another scope is said, and what lies outside of it is not judged.
+        let app = Snapshot(at: 3, roots: [.init(path: "/h", spot: folder("h", [])), .init(path: "/apps", spot: folder("apps", [thing("A.app", 700)]))])
+        let g = Growth(from: shot(1, [], apps: false), to: app)
+        #expect(g.scopeDiffers && g.changes.isEmpty && g.unclear.map(\.kind) == [.unclear(.scope)])
+        let c = Growth(from: shot(1, [small("c", 1), small("d", 1)], gaps: [("a", .closed), ("b", .closed), ("deleted", .closed)]), to: shot(2, [small("a", 1)], gaps: [("b", .closed), ("c", .failed), ("d", .closed)]))
+        #expect(c.opened == 1 && c.closed == 2 && c.stayedClosed == 1 && !c.scopeDiffers)
+    }
+
+    /// A build leaves its project, and the project is too small to be written down after that.
+    @Test func aScanBecomesEvidence() throws {
+        let h = try Home(), at = h.places.home
+        func snap() throws -> Snapshot {
+            let p = Tally(), home = try #require(Walker(progress: p, keep: .big(500_000), ties: false, notes: true).survey(at))
+            var picking = Picking(root: at, now: Int(Date.now.timeIntervalSince1970)); picking.pick(home)
+            return try #require(Snapshot(Scan(items: picking.out, date: .now, home: home, apps: nil, gaps: p.gaps), h.places))
+        }
+        try h.file("p/Cargo.toml", 10); try h.file("p/src/a", 1000); try h.file("p/target/x", 900_000, age: 90); try h.file("p/node_modules/x", 800_000, age: 90); try h.file("Library/Caches/tiny", 100)
+        let a = try snap(), build = "\(at)/p/target", packages = "\(at)/p/node_modules"
+        #expect(a.things == [build, packages] && Seen(a).size(of: "\(at)/p/src") != .none && Seen(a).size(of: "\(at)/p/other") == .none)
+        try FileManager.default.removeItem(atPath: build)
+        try FileManager.default.removeItem(atPath: packages); try h.file("p/node_modules/x", 100_000)
+        var b = try snap()
+        guard case .below = Seen(b).size(of: build), case .below = Seen(b).size(of: packages) else { Issue.record("nothing was asked about these yet"); return }
+        b.look(for: a.things)
+        #expect(b.gone == [build] && Seen(b).size(of: build) == .none)
+        // No applications folder at all: nothing is in it.
+        #expect(Seen(b).size(of: "\(h.places.apps)/A.app") == .none)
+        #expect(Snapshot(Scan(items: [], date: .now, home: nil, apps: nil, gaps: []), h.places) == nil)
+    }
+
+    @Test func theHistoryStaysWithinBothLimits() throws {
+        let h = try Home(), folder = h.places.history
+        func saved(_ o: ScanHistory.Outcome) throws -> ScanHistory.Saved { if case .saved(let s) = o { return s }; throw CocoaError(.fileWriteUnknown) }
+        let store = ScanHistory(folder: folder, most: 3), first = shot(1_700_000_000_000, [thing("a", 300), small("b", 1)], gaps: [("c", .closed)])
+        #expect(ScanHistory(folder: folder).most == 20 && ScanHistory(folder: folder).room == 50_000_000 && store.list().isEmpty)
+        let one = try saved(store.save(first))
+        // Another start of the app reads the same.
+        let again = ScanHistory(folder: folder, most: 3)
+        #expect(again.list() == [one] && one.date == first.date)
+        #expect(try again.load(one.id) == first)
+        for n in 1...3 { _ = try saved(store.save(shot(1_700_000_000_000 + n, [thing("a", 300)]))) }
+        #expect(store.list().map { Int(($0.date.timeIntervalSince1970 * 1000).rounded()) - 1_700_000_000_000 } == [3, 2, 1])
+        // Too much altogether: the oldest go. Too much for one: it is refused, and nothing goes for it.
+        let big = shot(1_700_000_000_009, (0..<40).map { thing("thing number \($0)", 300) }), size = try JSONEncoder().encode(big).count
+        let tight = ScanHistory(folder: folder, most: 20, room: UInt64(size) + store.list()[0].bytes + 20)
+        #expect(try saved(tight.save(big)) == tight.list()[0] && tight.list().count == 2)
+        let before = tight.list()
+        guard case .tooBig(let n) = ScanHistory(folder: folder, room: 500).save(big) else { Issue.record("an oversized record was kept"); return }
+        #expect(n > 500 && tight.list() == before)
+    }
+
+    @Test func onlyScansAreReadAndDeleted() throws {
+        let h = try Home(), store = ScanHistory(folder: h.places.history), rel = "Library/Application Support/Ahti/history", kept = try h.file("Library/Caches/a/x", 1000)
+        for n in 0..<3 { guard case .saved = store.save(shot(1_700_000_000_000 + n, [Spot(name: "Library", bytes: 1, kids: [thing("Caches", 300)])])) else { Issue.record("not saved"); return } }
+        try h.file("\(rel)/notes.txt", 5); let alien = "scan-1700000000009-0123abcd.json"
+        try FileManager.default.createSymbolicLink(atPath: "\(h.places.home)/\(rel)/\(alien)", withDestinationPath: kept)
+        let list = store.list()
+        #expect(list.count == 3 && !store.remove("../agent") && !store.remove("notes.txt") && !store.remove(alien))
+        // Cut off: it is not taken for a shorter scan, but it can be deleted.
+        let cut = "\(h.places.home)/\(rel)/\(list[0].id)"
+        try Data(contentsOf: URL(fileURLWithPath: cut)).dropLast(20).write(to: URL(fileURLWithPath: cut))
+        #expect(throws: (any Error).self) { try store.load(list[0].id) }
+        #expect(store.remove(list[0].id) && store.list() == Array(list.dropFirst()))
+        #expect(store.removeAll() && store.list().isEmpty && h.exists("\(rel)/notes.txt") && h.exists("Library/Caches/a/x"))
     }
 }
 

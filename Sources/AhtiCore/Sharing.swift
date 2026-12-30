@@ -12,6 +12,8 @@ public struct Ties: Sendable, Equatable {
     /// Bytes that nothing outside holds.
     public private(set) var free: UInt64 = 0
     public init() {}
+    /// Bytes of files that have another name elsewhere: a walk counts them at the name it meets first.
+    var elsewhere: UInt64 { open.reduce(0) { $0 + ($1.key.link ? $1.value.bytes : 0) } }
 
     /// A file of `disk` bytes, `own` of them in no other file; `clones` files share the rest.
     mutating func add(disk: UInt64, own: UInt64, cloneID: UInt64, clones: UInt32, ino: UInt64, links: UInt32) {

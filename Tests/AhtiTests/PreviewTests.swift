@@ -174,6 +174,33 @@ import Testing
         try await list(docker, out, "docker-done")
     }
 
+    /// Prepared scans: the first one, two that differ in every way, and a history with a broken file.
+    @Test func previewOfWhatGrew() async throws {
+        guard let out = ProcessInfo.processInfo.environment["BOBUKKIT_PREVIEW_DIR"] else { return }
+        let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" }), store = ScanHistory(folder: h.places.history)
+        typealias Spot = Snapshot.Spot
+        func thing(_ name: String, _ gb: Double) -> Spot { Spot(name: name, bytes: UInt64(gb * 1e9), thing: true) }
+        func folder(_ name: String, _ kids: [Spot]) -> Spot { Spot(name: name, bytes: kids.reduce(0) { $0 + $1.bytes }, kids: kids) }
+        func shot(_ day: Int, _ kids: [Spot], _ closed: [String]) -> Snapshot {
+            Snapshot(at: 1_795_000_000_000 + day * 86_400_000, roots: [.init(path: h.places.home, spot: folder("home", kids)), .init(path: h.places.apps, spot: folder("apps", [thing("Xcode.app", day == 0 ? 11.2 : 14.1)]))],
+                     gaps: closed.map { Gap(path: "\(h.places.home)/\($0)", why: .closed) })
+        }
+        func see(_ name: String, _ size: CGSize = CGSize(width: 640, height: 720), dark: Bool = false, shows: Bool = false, scale: Double = 1) async throws {
+            m.history.refresh(); await m.history.done()
+            try await draw(WhatGrewView(model: m, theme: theme(dark), shows: shows), out, "grew-" + name, size, dark: dark, scale: scale)
+        }
+        try await see("none")
+        _ = store.save(shot(0, [thing("Holiday 2023.mov", 8.1), folder("Projects", [thing("old", 3.4), Spot(name: "site", bytes: 40_000_000)]), folder("Library", [folder("Caches", [thing("com.acme.render", 6), Spot(name: "pip", bytes: 120_000_000)])])], ["Documents", "Projects/old/secret"]))
+        try await see("first", shows: true)
+        _ = store.save(shot(9, [thing("Holiday 2023.mov", 8.1), folder("Projects", [thing("old", 5), folder("site", [thing("node_modules", 1.3)])]), folder("Library", [folder("Caches", [thing("com.acme.render", 2.2), thing("pip", 0.9)])]), thing("models", 18.5)], ["Documents"]))
+        try await see("two")
+        try await see("two-dark", dark: true, shows: true)
+        try await see("narrow-large", CGSize(width: 520, height: 720), scale: 1.6)
+        try Data("{".utf8).write(to: h.places.history.appendingPathComponent("scan-1796000000000-0123abcd.json"))
+        try await see("broken", CGSize(width: 640, height: 900), shows: true)
+        #expect(m.history.unreadable.count == 1 && m.history.growth?.changes.isEmpty == false)
+    }
+
     /// Heaps of things with long and short names, a few of them clones, some at one and the same place.
     func crowd(_ n: Int) throws -> Model {
         let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" })

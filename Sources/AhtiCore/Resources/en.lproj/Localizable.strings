@@ -25,6 +25,7 @@
 "Up · ⌘↑" = "Up · ⌘↑";
 "Read the disk again · ⌘R" = "Read the disk again · ⌘R";
 "Settings" = "Settings";
+"What Grew" = "What Grew";
 "Ahti · %@ free" = "Ahti · %@ free";
 "Hide List" = "Hide List";
 "Show List" = "Show List";
@@ -125,6 +126,55 @@
 "Personal among the marked: %@." = "Personal among the marked: %@.";
 ", and %@ more" = ", and %@ more";
 
+/* ScanHistoryView.swift */
+"This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here.";
+"This scan was not saved. %@" = "This scan was not saved. %@";
+"This scan was not saved: the home folder could not be read." = "This scan was not saved: the home folder could not be read.";
+"The scan could not be deleted." = "The scan could not be deleted.";
+"Some scans could not be deleted." = "Some scans could not be deleted.";
+"The scan of %@ cannot be read. Choose another one." = "The scan of %@ cannot be read. Choose another one.";
+"Only Ahti's own record goes. The folders it tells of stay as they are." = "Only Ahti's own record goes. The folders it tells of stay as they are.";
+"Delete the scan of %@?" = "Delete the scan of %@?";
+"Delete all saved scans?" = "Delete all saved scans?";
+"Earlier scan" = "Earlier scan";
+"Later scan" = "Later scan";
+"Grew" = "Grew";
+"Shrank" = "Shrank";
+"These are sizes on the disk. How much a removal would free is another number: the map shows it." = "These are sizes on the disk. How much a removal would free is another number: the map shows it.";
+"%@, cannot be read" = "%@, cannot be read";
+"at least %@" = "at least %@";
+"Nothing that can be compared has changed." = "Nothing that can be compared has changed.";
+"Changed · %@" = "Changed · %@";
+"Cannot be compared · %@" = "Cannot be compared · %@";
+"No scans yet" = "No scans yet";
+"Nothing to compare yet" = "Nothing to compare yet";
+"The scan of %@ is saved. After the next one Ahti shows here what has grown since." = "The scan of %@ is saved. After the next one Ahti shows here what has grown since.";
+"Ahti saves every finished scan. From the second one on it shows here what has grown." = "Ahti saves every finished scan. From the second one on it shows here what has grown.";
+"Saved scans: %@, %@" = "Saved scans: %@, %@";
+"Cannot be read" = "Cannot be read";
+"Delete the scan of %@" = "Delete the scan of %@";
+"The history stays on this Mac: names, folders, sizes and dates, never what is in a file. Ahti keeps up to %@ scans and %@, then the oldest one goes." = "The history stays on this Mac: names, folders, sizes and dates, never what is in a file. Ahti keeps up to %@ scans and %@, then the oldest one goes.";
+"Delete All…" = "Delete All…";
+"%@ folder could be read only in the later scan. What is in it may not be new.|%@ folders could be read only in the later scan. What is in them may not be new." = "%@ folder could be read only in the later scan. What is in it may not be new.|%@ folders could be read only in the later scan. What is in them may not be new.";
+"%@ folder could be read only in the earlier scan. What is in it may still be there.|%@ folders could be read only in the earlier scan. What is in them may still be there." = "%@ folder could be read only in the earlier scan. What is in it may still be there.|%@ folders could be read only in the earlier scan. What is in them may still be there.";
+"%@ folder could not be read in either scan, so nothing is known about it.|%@ folders could not be read in either scan, so nothing is known about them." = "%@ folder could not be read in either scan, so nothing is known about it.|%@ folders could not be read in either scan, so nothing is known about them.";
+"The two scans did not look in the same places. Only what both have seen is compared." = "The two scans did not look in the same places. Only what both have seen is compared.";
+"not there" = "not there";
+"under %@" = "under %@";
+"not read" = "not read";
+"not looked at" = "not looked at";
+"New since the earlier scan" = "New since the earlier scan";
+"No longer there" = "No longer there";
+"Was too small for the map before" = "Was too small for the map before";
+"Now too small for the map" = "Now too small for the map";
+"Was small or not there: the earlier scan did not note which" = "Was small or not there: the earlier scan did not note which";
+"Now small or not there: the later scan did not note which" = "Now small or not there: the later scan did not note which";
+"Some or all of it could be read in only one of the scans" = "Some or all of it could be read in only one of the scans";
+"Only one of the scans looked everywhere here" = "Only one of the scans looked everywhere here";
+"Its files have names in other folders too and may have been counted there" = "Its files have names in other folders too and may have been counted there";
+"One of the scans did not note enough about it" = "One of the scans did not note enough about it";
+"A part of it could not be read" = "A part of it could not be read";
+
 /* ThingsList.swift */
 "In the list · %@" = "In the list · %@";
 "Put Back" = "Put Back";
@@ -132,6 +182,7 @@
 "Sort Out with %@" = "Sort Out with %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Ask Jev about unclear folders: %@. Names are sent, not the contents.";
+"What has changed on the disk between two scans, ⌘G" = "What has changed on the disk between two scans, ⌘G";
 "Mark What Is Suggested: %@" = "Mark What Is Suggested: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Marks what the agent suggests to remove. Mark personal things yourself.";
 "Already back" = "Already back";
@@ -344,7 +395,6 @@
 /* Removal.swift */
 "Only its own program removes this" = "Only its own program removes this";
 "Open it and choose inside" = "Open it and choose inside";
-"No longer there" = "No longer there";
 "Changed since the disk was read" = "Changed since the disk was read";
 "This is a link now" = "This is a link now";
 "The emulator is running, close it first" = "The emulator is running, close it first";

@@ -183,7 +183,8 @@ public enum Advisor {
     static let secret = [".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".netrc", ".config/gh", ".config/gcloud", ".zsh_history", ".bash_history",
                          ".local/share/fish", "Library/Messages", "Library/Mail", "Library/Safari", "Library/Calendars", "Library/Cookies", "Library/Containers",
                          "Library/Group Containers", "Library/Mobile Documents", "Library/CloudStorage", "Library/Application Support/AddressBook",
-                         "Library/Application Support/Google", "Library/Application Support/Firefox", "Library/Application Support/BraveSoftware"]
+                         "Library/Application Support/Google", "Library/Application Support/Firefox", "Library/Application Support/BraveSoftware",
+                         "Library/Application Support/Ahti/history"]
     /// Through these a command would run outside the sandbox.
     static let doors = ["/usr/bin/open", "/usr/bin/osascript", "/bin/launchctl", "/usr/bin/crontab", "/usr/bin/at"]
 

@@ -25,6 +25,8 @@ guaranteed response or fix deadline. Fixes target the latest version.
   HTTPS or SSH.
 - Nothing leaves the Mac by itself. Jev and the chat agent get names, sizes and dates only when the
   person asks them; no file content is sent. The Jev key is kept in Keychain.
+- Finished scans are kept in `~/Library/Application Support/Ahti/history`, readable only by the person: names, folders,
+  sizes and dates, no file content. They go to no agent and no service, and the sandbox of the agent cannot read them.
 - The chat agent runs in a sandbox: it writes only to its own and temporary folders, cannot read the
   visible folders of the home folder, keys, mail and browsers, and cannot start programs outside
   it. Its answers are data: they can add things to the list and mark them, never

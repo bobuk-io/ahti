@@ -15,6 +15,7 @@ import SwiftUI
     private let theme: ThemeStore
     private(set) var map: HostedWindowController!
     private(set) var settings: HostedWindowController!
+    private(set) var growth: HostedWindowController!
     private let back = StripButton(glyph: .back, label: L("Up · ⌘↑"))
     private let reload = StripButton(glyph: .reload, label: L("Read the disk again · ⌘R"))
 
@@ -71,6 +72,13 @@ import SwiftUI
             window.contentMinSize = NSSize(width: 480, height: 360)
             return window
         }, rootView: { SettingsRoot(theme: theme, preferences: adviser.preferences) })
+        growth = HostedWindowController(frameName: "Growth", window: {
+            let window = ChromeWindow(contentRect: NSRect(origin: .zero, size: ChromeMetrics.windowSize(forBody: NSSize(width: 640, height: 680))), theme: theme, showsTitle: true)
+            window.title = L("What Grew")
+            window.contentMinSize = NSSize(width: 520, height: 400)
+            return window
+        }, rootView: { WhatGrewView(model: model, theme: theme) })
+        model.showGrowth = { [weak self] in self?.showGrowth() }
         follow()
     }
 
@@ -108,6 +116,7 @@ import SwiftUI
     @objc func askJev() { Task { await model.askJev() } }
     @objc func showSettings() { settings.show() }
     @objc func showMap() { map.show() }
+    @objc func showGrowth() { model.history.refresh(); growth.show() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let typing = editor != nil
@@ -144,6 +153,7 @@ import SwiftUI
             $0.item(L("Whole Map"), #selector(zoomAll), "0")
             $0.line()
             $0.item(L("Hide List"), #selector(toggleList), "l", [.command, .option])
+            $0.item(L("What Grew"), #selector(showGrowth), "g")
             $0.item(L("Read the Disk Again"), #selector(scan), "r")
         }
         menu.menu(L("Go")) {

@@ -249,7 +249,7 @@ final class FakeDocker: @unchecked Sendable {
         #expect(got.items.map(\.name) == ["iOS 26.3.1"])
         #expect(await Remover(places: places).clean(got.items.compactMap(\.order), in: it.path, by: .systems, program: xcrun) == nil)
         #expect(try String(contentsOfFile: log, encoding: .utf8) == "simctl runtime delete FD4A2196-927A-49B5-AFEC-FEB1F4D46810\n")
-        #expect(scan(h.places, progress: Tally()).isEmpty && systems(h.places) == nil)
+        #expect(scan(h.places, progress: Tally()).items.isEmpty && systems(h.places) == nil)
     }
 
     @Test func theAndroidSdkIsShownByPackage() async throws {

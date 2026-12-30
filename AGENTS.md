@@ -28,6 +28,11 @@
 - `Docker` works out the connection from files and variables and starts `docker` only with the `--host` of a known socket of
   this Mac (`Docker.isKnown`), again right before a prune. The only command that changes anything there is `docker builder prune`.
   Tests use `FakeDocker`, never a real one.
+- What Grew: `Snapshot`, `Growth` and `ScanHistory` (`ScanHistory.swift`) keep finished scans and compare them; `WhatGrew` in the
+  app holds the pair on the screen. A path has an exact size, is not there, is under a limit, was not read or was not looked
+  at (`Growth.Size`), and only the first two make "new" or "gone": never turn a missing answer into zero. What the walk skips or
+  cannot open goes to `Tally.gaps`. A change of the file format raises `Snapshot.format`. `ScanHistory` deletes only its own
+  files. Nothing that goes to an agent, Jev or a service may read the history.
 - `Agent.all` lists the folders of AI agents and is an allow list: a part that is not in the table is
   hidden and `Rules.mayRemove` refuses it, so a new file of an agent is safe until someone has read
   what it is. Conversations and everything made in them are personal, never recreatable. Take paths

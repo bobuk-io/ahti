@@ -25,6 +25,7 @@
 "Up · ⌘↑" = "Наверх · ⌘↑";
 "Read the disk again · ⌘R" = "Проверить диск заново · ⌘R";
 "Settings" = "Настройки";
+"What Grew" = "Что выросло";
 "Ahti · %@ free" = "Ahti · свободно %@";
 "Hide List" = "Скрыть список";
 "Show List" = "Показать список";
@@ -125,6 +126,55 @@
 "Personal among the marked: %@." = "Среди отмеченного личное: %@.";
 ", and %@ more" = ", и ещё %@";
 
+/* ScanHistoryView.swift */
+"This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "Эта проверка не сохранена: её запись занимает %@, а на всю историю отведено %@. Прежние проверки на месте.";
+"This scan was not saved. %@" = "Эта проверка не сохранена. %@";
+"This scan was not saved: the home folder could not be read." = "Эта проверка не сохранена: не удалось прочитать домашнюю папку.";
+"The scan could not be deleted." = "Не удалось удалить проверку.";
+"Some scans could not be deleted." = "Некоторые проверки не удалось удалить.";
+"The scan of %@ cannot be read. Choose another one." = "Проверка не читается: %@. Выберите другую.";
+"Only Ahti's own record goes. The folders it tells of stay as they are." = "Удалится только запись самого Ahti. Папки, о которых она рассказывает, останутся как есть.";
+"Delete the scan of %@?" = "Удалить проверку: %@?";
+"Delete all saved scans?" = "Удалить все сохранённые проверки?";
+"Earlier scan" = "Ранняя проверка";
+"Later scan" = "Поздняя проверка";
+"Grew" = "Выросло";
+"Shrank" = "Уменьшилось";
+"These are sizes on the disk. How much a removal would free is another number: the map shows it." = "Это размеры на диске. Сколько освободит удаление — другое число, его показывает карта.";
+"%@, cannot be read" = "%@, не читается";
+"at least %@" = "не меньше %@";
+"Nothing that can be compared has changed." = "Из того, что можно сравнить, ничего не изменилось.";
+"Changed · %@" = "Изменилось · %@";
+"Cannot be compared · %@" = "Нельзя сравнить · %@";
+"No scans yet" = "Проверок ещё нет";
+"Nothing to compare yet" = "Пока не с чем сравнить";
+"The scan of %@ is saved. After the next one Ahti shows here what has grown since." = "Первая проверка сохранена: %@. После следующей Ahti покажет здесь, что выросло с тех пор.";
+"Ahti saves every finished scan. From the second one on it shows here what has grown." = "Ahti сохраняет каждую законченную проверку диска. Начиная со второй здесь видно, что выросло.";
+"Saved scans: %@, %@" = "Сохранённые проверки: %@, %@";
+"Cannot be read" = "Не читается";
+"Delete the scan of %@" = "Удалить проверку: %@";
+"The history stays on this Mac: names, folders, sizes and dates, never what is in a file. Ahti keeps up to %@ scans and %@, then the oldest one goes." = "История остаётся на этом Mac: имена, папки, размеры и даты, но не содержимое файлов. Ahti хранит не больше %@ проверок и %@, потом уходит самая старая.";
+"Delete All…" = "Удалить все…";
+"%@ folder could be read only in the later scan. What is in it may not be new.|%@ folders could be read only in the later scan. What is in them may not be new." = "%@ папку удалось прочитать только в поздней проверке. Её содержимое может быть не новым.|%@ папки удалось прочитать только в поздней проверке. Их содержимое может быть не новым.|%@ папок удалось прочитать только в поздней проверке. Их содержимое может быть не новым.";
+"%@ folder could be read only in the earlier scan. What is in it may still be there.|%@ folders could be read only in the earlier scan. What is in them may still be there." = "%@ папку удалось прочитать только в ранней проверке. Её содержимое могло никуда не деться.|%@ папки удалось прочитать только в ранней проверке. Их содержимое могло никуда не деться.|%@ папок удалось прочитать только в ранней проверке. Их содержимое могло никуда не деться.";
+"%@ folder could not be read in either scan, so nothing is known about it.|%@ folders could not be read in either scan, so nothing is known about them." = "%@ папку не удалось прочитать ни в одной из проверок, о ней ничего не известно.|%@ папки не удалось прочитать ни в одной из проверок, о них ничего не известно.|%@ папок не удалось прочитать ни в одной из проверок, о них ничего не известно.";
+"The two scans did not look in the same places. Only what both have seen is compared." = "Проверки смотрели не в одни и те же места. Сравнивается только то, что видели обе.";
+"not there" = "нет";
+"under %@" = "меньше %@";
+"not read" = "не прочитано";
+"not looked at" = "не проверялось";
+"New since the earlier scan" = "Появилось после ранней проверки";
+"No longer there" = "Уже не найдено";
+"Was too small for the map before" = "Раньше было слишком маленьким для карты";
+"Now too small for the map" = "Теперь слишком маленькое для карты";
+"Was small or not there: the earlier scan did not note which" = "Было маленьким, или его не было: ранняя проверка этого не записала";
+"Now small or not there: the later scan did not note which" = "Стало маленьким, или его больше нет: поздняя проверка этого не записала";
+"Some or all of it could be read in only one of the scans" = "Целиком или частично прочитано только в одной из проверок";
+"Only one of the scans looked everywhere here" = "Только одна из проверок смотрела здесь везде";
+"Its files have names in other folders too and may have been counted there" = "У его файлов есть имена и в других папках: они могли быть посчитаны там";
+"One of the scans did not note enough about it" = "Одна из проверок записала об этом слишком мало";
+"A part of it could not be read" = "Часть не удалось прочитать";
+
 /* ThingsList.swift */
 "In the list · %@" = "В списке · %@";
 "Put Back" = "Вернуть";
@@ -132,6 +182,7 @@
 "Sort Out with %@" = "Разобрать с %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Чат с агентом об этих вещах, ⌘J. Уйдут имена, папки, размеры и даты, не содержимое.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Спросить Jev о непонятных папках: %@. Уйдут имена, не содержимое.";
+"What has changed on the disk between two scans, ⌘G" = "Что изменилось на диске между двумя проверками, ⌘G";
 "Mark What Is Suggested: %@" = "Отметить предложенное: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Отметит то, что агент предлагает убрать. Личное отмечайте сами.";
 "Already back" = "Уже на месте";
@@ -344,7 +395,6 @@
 /* Removal.swift */
 "Only its own program removes this" = "Это убирает только своя программа";
 "Open it and choose inside" = "Откройте и выберите внутри";
-"No longer there" = "Уже не найдено";
 "Changed since the disk was read" = "Изменилось после проверки диска";
 "This is a link now" = "Теперь это ссылка";
 "The emulator is running, close it first" = "Эмулятор запущен, сначала закройте его";

@@ -86,9 +86,34 @@ things first, those outside the corner; zoom in to see them, or point at a dot t
 | Cmd-Delete, Cmd-Z | Move to the Trash, bring back |
 | Cmd-J | Sort things out with an agent |
 | Cmd-R, Cmd-Shift-R | Read the disk again, show in Finder |
+| Cmd-G | What has grown between two scans |
 
 Every file or folder of 200 MB or more is on the map. The four colours say what a removal costs: green comes back by
 itself, blue is a program, orange is personal, grey is unclear.
+
+## What grew
+
+Ahti saves every finished scan. **What Grew** (Cmd-G, or the button above the list) compares two of them: the two latest,
+or any pair you pick by date. After the very first scan there is nothing to compare yet, and the window says so. A scan
+that was stopped is not saved.
+
+The largest increase comes first, then smaller ones, then what has shrunk or gone, each with the size before, the size
+after and the difference. These are sizes on the disk; what a removal would free is another number and stays on the map.
+Ahti says "new" or "no longer there" only when that scan has really looked:
+
+- A folder that was closed in one of the scans, or lay outside of what it looks at, stands under "Cannot be compared",
+  without a difference. So does a thing with a part that only one of the scans could read.
+- A thing that crossed the 200 MB of the map shows both sizes. When the scan where it was small did not note it by name,
+  you see "under 40 MB" and "at least +1.3 GB" instead of a made-up zero.
+- Files with several names (hard links) are counted where they are met first, so a difference that they alone can
+  explain is not called growth.
+- Differences under 1 MB are left out. So are the Docker build cache and the systems of the simulators: their sizes come
+  from other programs and not from the scan.
+
+The history stays on this Mac, in `~/Library/Application Support/Ahti/history`: names, folders, sizes and dates, and which
+folders were closed. Ahti keeps up to 20 scans and 50 MB; when there is more, the oldest go. A record that alone is too
+big is not saved, and Ahti says so. One scan or all of them can be deleted in the same window; the folders they tell of
+are not touched. Agents and Jev never get the history, and the sandbox of the agent keeps it closed.
 
 ## What it does not do
 
@@ -135,13 +160,13 @@ name, the name of the folder above and up to twelve names inside. The key is set
 
 ## Privacy
 
-Ahti has no account, no analytics and no server. By itself it sends nothing. The network is used only on your click: the chat
+Ahti has no account, no analytics and no server. By itself it sends nothing. The saved scans never leave the Mac. The network is used only on your click: the chat
 agent through your account with it, Jev, and "Check with the git Server" (`git ls-remote`). The Jev key is kept in
 Keychain. See [SECURITY.md](SECURITY.md).
 
 ## Remove Ahti
 
-`brew uninstall --cask bobuk-io/tap/ahti`, or delete the app. With `--zap` its settings go too. The Jev key stays in
+`brew uninstall --cask bobuk-io/tap/ahti`, or delete the app. With `--zap` its settings and the saved scans go too. The Jev key stays in
 Keychain (`io.bobuk.ahti`) until you delete it in Settings or in Keychain Access.
 
 ## Build

@@ -155,7 +155,7 @@ private let a = "0013c424-572d-473d-825f-0ac78c36469a", b = "1113c424-572d-473d-
         let h = try Home()
         try h.file(".codex/sessions/2026/11/03/a", 210_000_000, age: 50); try h.file(".codex/generated_images/x/a.png", 210_000_000, age: 50)
         try h.file("Library/Application Support/Claude/vm_bundles/claudevm.bundle/rootfs.img", 210_000_000, age: 50)
-        let got = scan(h.places, progress: Tally())
+        let got = scan(h.places, progress: Tally()).items
         let codex = try #require(got.first { $0.name == "Codex" })
         #expect(codex.opens && codex.care == .own && !codex.safe && !got.contains { $0.path.contains(".codex/") })
         #expect(try h.names(".codex") == ["Chats, November 2026", "Pictures, \(Agent.words(Agent.month(at: Int(Date.now.timeIntervalSince1970) - 50 * day)))"])

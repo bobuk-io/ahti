@@ -1,5 +1,7 @@
 @testable import Ahti
 @testable import AhtiCore
+import BobukCore
+import BobukUI
 import Foundation
 import Testing
 
@@ -145,6 +147,70 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
     /// Only asks macOS, about the Finder and about an app that nobody has made.
     @Test func macOSTellsAnAppThatIsThereFromOneThatIsNot() {
         #expect(Mac.live.installed("com.apple.finder") == true && Mac.live.installed("io.bobuk.ahti.nowhere") == false)
+    }
+
+    @Test func scanHistorySelection() async throws {
+        let h = try Home(), m = model(h), g = m.history, big = "Library/Caches/com.acme.vanished/x"
+        g.refresh(); await g.done()
+        #expect(g.isKnown && g.saved.isEmpty && g.growth == nil)
+        try h.file(big, 210_000_000)
+        await m.scan(); await m.learned()
+        // The first one is only something to compare with.
+        #expect(g.saved.count == 1 && g.growth == nil && g.before == nil && g.note == nil)
+        try FileManager.default.removeItem(atPath: "\(h.places.home)/Library/Caches/com.acme.vanished"); try h.file("Library/Caches/com.acme.here/x", 220_000_000)
+        await m.scan(); await m.learned()
+        let first = g.saved[1], second = g.saved[0]
+        #expect(g.saved.count == 2 && g.before == first && g.after == second && first.date < second.date)
+        #expect(g.growth?.changes.map { m.name(of: $0.path) } == ["com.acme.here", "com.acme.vanished"] && g.growth?.changes.map(\.kind) == [.appeared, .gone])
+        // A scan that was stopped is no scan.
+        async let reading: Void = m.scan()
+        while m.busy != .scan { await Task.yield() }
+        m.cancel()
+        await reading; await g.done()
+        #expect(g.saved == [second, first] && g.after == second && g.growth?.changes.count == 2)
+        // A chosen pair stays when another scan comes, in whatever order it was named.
+        await m.scan(); await m.learned()
+        let third = g.saved[0]
+        #expect(g.saved.count == 3 && g.before == second && g.after == third && g.growth?.changes.isEmpty == true)
+        g.choose(third, first); await g.done()
+        #expect(g.before == first && g.after == third && g.growth?.changes.count == 2)
+        await m.scan(); await m.learned()
+        #expect(g.saved.count == 4 && g.before == first && g.after == third)
+        // Without one of them it is the two latest again, and a broken file is none of them.
+        g.remove(first); await g.done()
+        #expect(g.after == g.saved[0] && g.before == third)
+        try Data("{".utf8).write(to: h.places.history.appendingPathComponent(third.id))
+        g.refresh(); await g.done()
+        #expect(g.unreadable == [third.id] && g.before == second)
+        // A scan that proves to be broken only when it is chosen gives way to the two latest, and it is said why.
+        await m.scan(); await m.learned()
+        let latest = Array(g.saved.prefix(2))
+        try Data(count: Int(second.bytes)).write(to: h.places.history.appendingPathComponent(second.id))
+        g.choose(g.saved[0], second); await g.done()
+        #expect(g.after == latest[0] && g.before == latest[1] && g.growth != nil && g.unreadable == [third.id, second.id] && g.note?.contains("cannot be read") == true)
+        // It is no choice any more: the next scan is compared at once.
+        await m.scan(); await m.learned()
+        #expect(g.after == g.saved[0] && g.before == latest[0] && g.note == nil)
+        // Neither the agent nor Jev hears of what only the history knows.
+        let before = Advisor.sheet(m.level.items, marked: [], places: h.places, room: 10_000)
+        let log = h.dir.url.appending(path: "log").path, dir = h.dir.url, script = AdviserTests.script(log, ["Yes."]), suite = "io.bobuk.ahti.test6"
+        let defaults = try #require(UserDefaults(suiteName: suite)); defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let adviser = Adviser(model: m, preferences: AgentChatPreferences(defaults: defaults, defaultAgent: .codex), folder: dir) {
+            ACPClient(launch: .init(executable: URL(fileURLWithPath: "/bin/bash"), arguments: ["-c", script], directory: dir, environment: ["PATH": "/usr/bin:/bin"], clientName: "test", isolation: .unrestricted),
+                      requestTimeout: .seconds(30), turnTimeout: .seconds(30))
+        }
+        let chat = try #require(adviser.session)
+        await adviser.look()
+        chat.draft = "What can go?"; chat.send()
+        for _ in 0..<1500 where chat.phase != .ready || chat.messages.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        let sent = try String(contentsOfFile: log, encoding: .utf8), jev = String(decoding: try Jev(key: "k", places: h.places).body(m.level.items), as: UTF8.self)
+        #expect(sent.contains("com.acme.here") && before.text.contains("com.acme.here"))
+        for text in [sent, jev] { #expect(!text.contains("vanished") && !text.contains("scan-") && !text.contains("history/")) }
+        await adviser.shutdown()
+        // All of it goes, and nothing else.
+        g.removeAll(); await g.done()
+        #expect(g.saved.isEmpty && g.growth == nil && h.exists("Library/Caches/com.acme.here/x"))
     }
 
     @Test func whatWasAddedStaysAfterReadingTheDiskAgain() async throws {
