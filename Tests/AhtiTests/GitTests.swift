@@ -131,6 +131,29 @@ final class Repos {
         #expect(two[list[3].id]?.risks() == [])
     }
 
+    /// A person can open a build before its check is done: then it and what is in it are asked about together.
+    @Test func aFileThatGitKeepsCountsForEveryBuildAroundIt() async throws {
+        let r = try Repos(), git = Git(places: r.places)
+        try r.make("p")
+        for n in ["deploy/in/x", "debug/x"] { try r.home.file("p/target/\(n)", 10) }
+        try r.git("p", "add", "-f", "target/deploy/in/x"); try r.git("p", "commit", "-qm", "x")
+        for size in [11, 12] { try r.home.file("p/target/deploy/in/x", size); try r.git("p", "commit", "-qam", "x") }
+        // A merge that stopped: the index holds three versions of the file, and it is still one file.
+        try r.git("p", "read-tree", "--empty"); try r.git("p", "read-tree", "-m", "HEAD~2", "HEAD~1", "HEAD")
+        #expect(try r.git("p", "ls-files", "target").split(separator: "\n").count == 3)
+        // The last one is an item of a shelf: its parts are the folder of another item and one in it.
+        var shelf = try build(r, "p/target/deploy")
+        shelf.path += "-all"; shelf.parts = ["deploy", "deploy/in"].map { Item.Part(path: r.path("p/target/\($0)"), dev: 0, ino: 0) }
+        let list = try ["target", "target/deploy", "target/deploy/in", "target/debug"].map { try build(r, "p/\($0)") } + [shelf]
+        let kept = "Not only a build: 1 file belongs to the project itself, git keeps it"
+        for asked in [list, list.reversed()] + list.map({ [$0] }) {
+            let got = await git.check(asked, in: r.path("p"))
+            for it in asked {
+                if it.id == list[3].id { #expect(got[it.id]?.risks() == []) } else { #expect(got[it.id]?.text() == kept, "\(it.id) of \(asked.count)") }
+            }
+        }
+    }
+
     @Test func onlyThePackageManagersOwnCopiesAreTakenAsDownloads() async throws {
         let r = try Repos(), git = Git(places: r.places), base = "p/.build"
         try r.make("dep"); try r.home.file("\(base)/debug/x", 1)
@@ -165,7 +188,9 @@ final class Repos {
         func fake(_ name: String, _ script: String) throws -> Git {
             Git(places: Places(home: r.places.home, apps: r.places.apps, git: try r.home.dir.executable("bin/\(name)", script: "#!/bin/sh\n\(script)\n").path), limit: 0.5)
         }
-        for git in [try fake("fails", "exit 128"), try fake("sleeps", "exec sleep 60"), try fake("half", "[ \"$1\" = rev-parse ] && pwd -P || exit 1")] {
+        for git in [try fake("fails", "exit 128"), try fake("sleeps", "exec sleep 60"), try fake("half", "[ \"$1\" = rev-parse ] && pwd -P || exit 1"),
+                    // It names a file that lies in no build.
+                    try fake("strays", "[ \"$1\" = rev-parse ] && pwd -P || printf 'target/x\\0a.txt\\0'")] {
             #expect(await risks(git, inside) == [no])
             #expect(await risks(git, outside) == [], "git has no say outside of repositories")
         }

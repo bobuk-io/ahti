@@ -241,29 +241,32 @@ public struct Git: Sendable {
         return out
     }
 
-    /// How many files of each build git keeps. Nil when git did not answer for this very repository.
+    /// How many files of each build git keeps; one build may lie in another, and a file counts for both. Nil when git did not answer for this very repository.
     private func tracked(_ builds: [Item], in root: String) async -> [Item.ID: Int]? {
         // A broken `.git` makes git answer for the repository above.
         guard let top = await run(root, ["rev-parse", "--show-toplevel"]), Self.real(String(top.dropLast())) == Self.real(root) else { return nil }
         // The disk does not tell "Target" from "target", and the index holds what was written there first.
-        var ids: [String: Item.ID] = [:], paths: [String] = []
+        var ids: [String: Set<Item.ID>] = [:], paths: [String] = []
         for it in builds {
             for path in it.parts.isEmpty ? [it.path] : it.parts.map(\.path) {
                 let rel = String(path.dropFirst(root.count + 1))
                 paths.append(":(icase,literal)" + rel)
-                ids[rel.lowercased()] = it.id
+                ids[rel.lowercased(), default: []].insert(it.id)
             }
         }
         guard let files = await run(root, ["ls-files", "-z", "--cached", "--"] + paths) else { return nil }
         var out: [Item.ID: Int] = [:]
-        for file in files.split(separator: "\0") {
-            var at = Substring(file.lowercased())
+        // In a merge that stopped git names one file several times.
+        for file in Set(files.split(separator: "\0")) {
+            var at = Substring(file.lowercased()), around: Set<Item.ID> = []
             while true {
-                if let id = ids[String(at)] { out[id, default: 0] += 1; break }
-                // Whatever git names is in one of them.
-                guard let cut = at.lastIndex(of: "/") else { return nil }
+                around.formUnion(ids[String(at)] ?? [])
+                guard let cut = at.lastIndex(of: "/") else { break }
                 at = at[..<cut]
             }
+            // Whatever git names is in one of them.
+            if around.isEmpty { return nil }
+            for id in around { out[id, default: 0] += 1 }
         }
         return out
     }
