@@ -244,10 +244,12 @@ public struct Growth: Sendable, Equatable {
         func change(_ kind: Kind, _ bytes: UInt64, up: Bool, crossed: Bool = false) -> Change {
             Change(path: path, before: before, after: after, kind: kind, delta: up ? Int64(clamping: bytes) : -Int64(clamping: bytes), partly: was.union(now).contains(where: \.isUnread), crossed: crossed)
         }
+        /// What only one of the scans could not look into. The size of that scan leaves it out, and so does its limit.
+        let other = was.symmetricDifference(now)
         switch (before, after) {
+        case (.exact, .exact) where !other.isEmpty, (.below, .exact) where !other.isEmpty, (.exact, .below) where !other.isEmpty:
+            return unclear(other.contains(where: \.isUnread) ? .access : .scope)
         case (.exact(let x), .exact(let y)):
-            let other = was.symmetricDifference(now)
-            if !other.isEmpty { return unclear(other.contains(where: \.isUnread) ? .access : .scope) }
             let d = x > y ? x - y : y - x
             if d < noise { return nil }
             if d <= loose { return unclear(.names) }

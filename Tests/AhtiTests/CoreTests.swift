@@ -195,6 +195,15 @@ final class Home {
         #expect(rose?.kind == .rose && rose?.before == .below(50 * Self.mb) && rose?.delta == 250_000_000)
         #expect(fell?.kind == .fell && fell?.after == .below(smallest) && fell?.delta == -100_000_000)
         #expect(change(shot(1, [small("p", 400)]), deep, "p/x")?.kind == .unclear(.detail))
+        // The limit leaves out what was not read as well, so a part that only one scan saw makes no growth and no loss of it.
+        for (why, doubt) in [(Gap.Why.closed, Growth.Doubt.access), (.failed, .access), (.hidden, .scope), (.elsewhere, .scope)] {
+            let low = shot(1, [small("p", 50)], gaps: [("p/x/in", why)]), up = Growth(from: low, to: deep), down = Growth(from: deep, to: low)
+            #expect(up.unclear.map(\.kind) == [.unclear(doubt)] && down.unclear.map(\.kind) == [.unclear(doubt)])
+            #expect(up.changes.isEmpty && down.changes.isEmpty && up.sum(up: true).bytes == 0 && down.sum(up: false).bytes == 0)
+        }
+        // Closed in both, or closed beside it, it explains nothing.
+        let alike = change(shot(1, [small("p", 50)], gaps: [("p/x/in", .closed)]), shot(2, [folder("p", [thing("x", 300)])], gaps: [("p/x/in", .closed)]), "p/x")
+        #expect(alike?.kind == .rose && alike?.partly == true && change(shot(1, [small("p", 50)], gaps: [("p/y", .closed)]), deep, "p/x")?.kind == .rose)
         // Hard links count where they are met first.
         #expect(change(x, shot(2, [thing("x", 500, elsewhere: 250)]), "x")?.kind == .unclear(.names) && change(x, shot(2, [thing("x", 900, elsewhere: 250)]), "x")?.kind == .grew)
         // Another scope is said, and what lies outside of it is not judged.
