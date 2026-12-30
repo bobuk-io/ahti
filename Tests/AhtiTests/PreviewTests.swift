@@ -95,6 +95,11 @@ import Testing
         try await draw(m, out, "map")
         try await looks(m, out)
         try await list(m, out, "advice")
+        // What a removed app has left, marked by hand: a folder and a cache.
+        let left = m.level.items.filter { ["com.acme.render", "Homebrew"].contains($0.name) }
+        m.level.items = left; m.level.least = 0; m.level.rest = 0
+        for it in left { m.level.owners[it.id] = .removed("com.acme.render"); m.level.chosen[it.id] = it.care == .regen }
+        try await list(m, out, "leftover")
     }
 
     /// A crowded map, the numbers and the warnings beside the button. Everything is invented, also when a

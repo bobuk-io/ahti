@@ -73,6 +73,9 @@ private func summary(_ marked: [Item], listed: Int? = nil, losses: [Item.ID: [St
         #expect(summary(all).risk == .unknown(1))
         all.removeLast()
         #expect(summary(all).risk == .app(1))
+        // A cache of a removed app does not come back by itself.
+        let left = RemovalSummary(marked: all, listed: 2, frees: 0, leftovers: ["/h/r", "/h/elsewhere"])
+        #expect(left.risk == .leftover(1) && left.alarm == .warning)
         let five = (1...5).map { thing("p\($0)", .own) }
         let many = summary(five, losses: Dictionary(uniqueKeysWithValues: five.map { ($0.id, ["stashed: 1", "no remote"]) }))
         #expect(many.warning == "Not everything is saved in git: p1, p2, p3 and 2 more." && many.alarm == .warning)

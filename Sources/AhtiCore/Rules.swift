@@ -326,6 +326,26 @@ public enum Rules {
         return out
     }
 
+    /// The folder in Containers or Group Containers that a path is or lies in.
+    public static func container(_ path: String) -> String? {
+        let p = path.split(separator: "/")
+        guard let i = p.indices.dropLast(2).first(where: { p[$0] == "Library" && ["Containers", "Group Containers"].contains(p[$0 + 1]) }) else { return nil }
+        return "/" + p[...(i + 2)].joined(separator: "/")
+    }
+
+    /// Whose container this is, by the note macOS keeps in it. `name` is the name of the folder: the same identifier,
+    /// or a UUID for an app from the iPhone. Anything else, and whatever may belong to more than one app, is unclear.
+    static func owner(_ note: Data, folder name: String) -> Owner {
+        guard let all = try? PropertyListSerialization.propertyList(from: note, format: nil) as? [String: Any], let id = all["MCMMetadataIdentifier"] as? String,
+              id.wholeMatch(of: /[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+/) != nil, UUID(uuidString: name) != nil || name.lowercased() == id.lowercased() else { return .unclear }
+        let small = id.lowercased()
+        // macOS does not list its own parts as apps, and a group or a team has several.
+        if small.hasPrefix("com.apple.") || small.hasPrefix("group.") || id.prefixMatch(of: /[A-Z0-9]{10}\./) != nil { return .unclear }
+        // A part of an app is not found by its identifier, though the app may be there under a name one cannot tell from it.
+        if let last = small.split(separator: ".").last, ["helper", "agent", "daemon", "service", "xpc", "extension", "plugin", "widget", "launcher"].contains(where: { last.contains($0) }) { return .unclear }
+        return .app(id)
+    }
+
     /// "nightly-2026-01-02-aarch64-apple-darwin" is "Rust nightly-2026-01-02".
     static func rust(_ toolchain: String) -> String { "Rust " + toolchain.replacing(/-(aarch64|x86_64)-apple-darwin$/, with: "") }
 

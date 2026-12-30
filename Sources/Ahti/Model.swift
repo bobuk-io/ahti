@@ -29,9 +29,17 @@ struct Level {
     var settled = true
     /// Builds that hold nothing but a build. The app marks no other one by itself.
     var cleared: Set<Item.ID> = []
+    /// Whose the folders in containers are; one that is not here has not been asked about yet.
+    var owners: [Item.ID: Owner] = [:]
 
     /// Inside a folder nothing is marked in advance: the parts of a cache may need each other.
-    func isMarked(_ it: Item) -> Bool { !it.fixed && chosen[it.id] ?? (folder == nil && settled && it.safe && (!it.build || cleared.contains(it.id))) }
+    func isMarked(_ it: Item) -> Bool { !it.fixed && chosen[it.id] ?? (folder == nil && settled && it.safe && (!it.build || cleared.contains(it.id)) && isKept(it)) }
+    /// Not left by a removed app: such a thing only the person marks, a cache too.
+    private func isKept(_ it: Item) -> Bool {
+        switch owners[it.id] { case .removed: false; case .app, .unclear: true; case nil: Rules.container(it.path) == nil }
+    }
+    /// The identifier of the removed app that has left this.
+    func leftBy(_ it: Item) -> String? { if case .removed(let id) = owners[it.id] { id } else { nil } }
     /// The rule of the corner.
     func isInside(_ it: Item) -> Bool { it.bytes >= least && it.idle >= rest }
     func isListed(_ it: Item) -> Bool { isInside(it) || pinned.contains(it.id) }
@@ -138,7 +146,8 @@ struct Level {
         let marked = level.marked, paths = marked.map(\.path)
         let losses = marked.compactMap { it in reports[it.id].map { (it.id, $0.risks(beside: paths)) } }
         return RemovalSummary(marked: marked, listed: level.listed.count, frees: markedFrees, losses: Dictionary(losses) { a, _ in a },
-                              unchecked: marked.count { $0.build && !checked.contains($0.id) }, tool: level.tool)
+                              unchecked: marked.count { $0.build && !checked.contains($0.id) },
+                              leftovers: Set(marked.filter { level.leftBy($0) != nil }.map(\.id)), tool: level.tool)
     }
     var canSweep: Bool { isIdle && !level.marked.isEmpty }
 
@@ -167,8 +176,8 @@ struct Level {
     }
 
     /// Learns the slow things while the map is already in use: last launches, the systems of the
-    /// simulators, whether builds are only builds, and clones. Only when all is known does the app mark
-    /// anything by itself.
+    /// simulators, whether builds are only builds, whose containers these are, and clones. Only when all
+    /// is known does the app mark anything by itself.
     private func learn() {
         guard !levels[0].settled else { return }
         learning = levels[0].items.count { !$0.tied }
@@ -188,6 +197,7 @@ struct Level {
         let items = levels[0].items
         async let more: Void = addSystems()
         async let builds: Void = checkBuilds()
+        async let owners: Void = checkOwners()
         let dated = await offMain(.utility) {
             let now = Int(Date.now.timeIntervalSince1970)
             return items.map { var it = $0; it.askSpotlight(now: now); return it }
@@ -207,12 +217,30 @@ struct Level {
         }
         await more
         await builds
+        await owners
         // Marks do not appear under the hand while something is being removed.
         while !Task.isCancelled, !isIdle { try? await Task.sleep(for: .milliseconds(50)) }
         if Task.isCancelled { return }
         levels[0].settled = true
         learning = nil
         askGit()
+    }
+
+    /// Finds out which containers on the first map have lost their app: once for each, and gives way to every action.
+    private func checkOwners() async {
+        let places = places
+        while !Task.isCancelled {
+            let left = levels[0].items.filter { levels[0].owners[$0.id] == nil && Rules.container($0.path) != nil }
+            if left.isEmpty { return }
+            guard mayProbe else { try? await Task.sleep(for: .milliseconds(50)); continue }
+            let read = await offMain(.utility) { left.map { Owner.read($0.path, places) } }
+            if Task.isCancelled { return }
+            for (it, owner) in zip(left, read) { levels[0].owners[it.id] = mac.checked(owner) }
+        }
+    }
+    /// What to say about a thing whose app is gone.
+    func leftoverText(_ it: Item) -> String? {
+        level.leftBy(it).map { L("The app \($0) is no longer on this Mac. Its settings and data may still be here.") }
     }
 
     // MARK: Git
@@ -272,6 +300,7 @@ struct Level {
         before?.cancel()
         asker = Task {
             await before?.value
+            await checkOwners()
             await checkBuilds()
             var roots: [String: GitState] = [:]
             while !Task.isCancelled {
@@ -379,8 +408,10 @@ struct Level {
         var got = got
         got.items = got.items.map(mac.named).map(advised)
         let scale = Scale.fitting(got.items, whole: false)
+        // What lies in the folder of a removed app was left by it as well.
+        let owners = level.leftBy(it) == nil ? [:] : Dictionary(got.items.map { ($0.id, level.owners[it.id]!) }) { a, _ in a }
         return Level(folder: it, items: got.items, restBytes: got.restBytes, restCount: got.restCount, sealed: got.sealed, tool: got.tool, remainder: got.rest, closes: got.closes,
-                     least: UInt64(scale.low), rest: 0, scale: scale)
+                     least: UInt64(scale.low), rest: 0, scale: scale, owners: owners)
     }
 
     /// Back to the level with this number; the folder one came from stays selected.
@@ -706,10 +737,21 @@ enum JevKey {
 struct Mac: Sendable {
     var appName: @MainActor @Sendable (String) -> String?
     var runs: @MainActor @Sendable ([String]) -> Bool
+    /// Whether an app with this identifier is on the Mac; nil when macOS gave no clear answer.
+    var installed: @MainActor @Sendable (String) -> Bool? = { _ in nil }
 
     static let live = Mac(
         appName: { id in NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } },
-        runs: { ids in ids.contains { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty } })
+        runs: { ids in ids.contains { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty } },
+        installed: { id in
+            // NSWorkspace says nil both for "not there" and for a failure; this one tells them apart.
+            var failure: Unmanaged<CFError>?
+            if let urls = LSCopyApplicationURLsForBundleIdentifier(id as CFString, &failure)?.takeRetainedValue() { return CFArrayGetCount(urls) > 0 ? true : nil }
+            guard let error = failure?.takeRetainedValue() else { return nil }
+            return CFErrorGetDomain(error) as String == NSOSStatusErrorDomain && CFErrorGetCode(error) == Int(kLSApplicationNotFoundErr) ? false : nil
+        })
+
+    @MainActor func checked(_ owner: Owner) -> Owner { owner.checked(named: { appName($0) != nil }, installed: { installed($0) }, runs: { runs($0) }) }
 
     /// "com.spotify.client" is "Spotify" when that program is on this Mac.
     @MainActor func named(_ it: Item) -> Item {

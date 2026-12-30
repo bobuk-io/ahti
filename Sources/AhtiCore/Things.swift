@@ -127,6 +127,38 @@ extension Item {
     }
 }
 
+/// The app that a folder was made for.
+public enum Owner: Sendable, Equatable {
+    /// Nothing reliable says whose it is: a name alone is only a guess.
+    case unclear
+    case app(String)
+    /// The same, and the app is neither on this Mac nor running.
+    case removed(String)
+
+    static let note = ".com.apple.containermanagerd.metadata.plist"
+
+    /// What macOS has written into the container that holds `path`. Blocks for one small file.
+    public static func read(_ path: String, _ places: Places) -> Owner {
+        // Several apps may share a group container, and nothing in it says which.
+        guard let folder = Rules.container(path), let rel = places.rel(folder), !rel.hasPrefix("Library/Group Containers/") else { return .unclear }
+        let fd = open("\(folder)/\(note)", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return .unclear }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var st = stat()
+        guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG, st.st_size <= 1 << 20, let data = try? file.read(upToCount: 1 << 20) else { return .unclear }
+        return Rules.owner(data, folder: (folder as NSString).lastPathComponent)
+    }
+
+    /// Asks the Mac about the app. `named`: it has a name there; `installed`: nil when that could not be found out;
+    /// `runs`: any of them runs. Only when every answer is no has the app been removed.
+    public func checked(named: (String) -> Bool, installed: (String) -> Bool?, runs: ([String]) -> Bool) -> Owner {
+        guard case .app(let id) = self else { return self }
+        // "com.foo.app.share" is a part of "com.foo.app".
+        let parts = id.split(separator: "."), ids = (2...parts.count).reversed().map { parts.prefix($0).joined(separator: ".") }
+        return ids.allSatisfy { !named($0) && installed($0) == false } && !runs(ids) ? .removed(id) : self
+    }
+}
+
 func days(_ now: Int, _ then: Int) -> Int { max(0, now - then) / 86_400 }
 
 /// Turns measured folders into things that never overlap: no thing lies inside another, so the sum

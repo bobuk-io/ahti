@@ -99,6 +99,7 @@
 "Double-click to look inside." = "Double-click to look inside.";
 
 /* Model.swift */
+"The app %@ is no longer on this Mac. Its settings and data may still be here." = "The app %@ is no longer on this Mac. Its settings and data may still be here.";
 "“%@”" = "“%@”";
 "“%@” could not be opened." = "“%@” could not be opened.";
 "Close %@ first." = "Close %@ first.";
@@ -142,6 +143,7 @@
 "Putting back “%@”" = "Putting back “%@”";
 "%@ is deleting" = "%@ is deleting";
 "Moving “%@”" = "Moving “%@”";
+"App removed" = "App removed";
 "frees %@" = "frees %@";
 "Inside" = "Inside";
 "Look inside, ⌘↓" = "Look inside, ⌘↓";
@@ -339,6 +341,7 @@
 "Not everything marked can be made again: %@." = "Not everything marked can be made again: %@.";
 "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again.";
 "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first.";
+"%@ thing of a removed app is marked. It comes back only with the app.|%@ things of removed apps are marked. They come back only with the apps." = "%@ thing of a removed app is marked. It comes back only with the app.|%@ things of removed apps are marked. They come back only with the apps.";
 "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.";
 "All of it comes back by itself: it downloads or builds again." = "All of it comes back by itself: it downloads or builds again.";

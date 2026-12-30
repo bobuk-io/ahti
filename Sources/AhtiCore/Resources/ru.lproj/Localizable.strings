@@ -99,6 +99,7 @@
 "Double-click to look inside." = "Двойной щелчок откроет содержимое.";
 
 /* Model.swift */
+"The app %@ is no longer on this Mac. Its settings and data may still be here." = "Программы %@ больше нет на этом Mac. Здесь могли остаться её настройки и данные.";
 "“%@”" = "«%@»";
 "“%@” could not be opened." = "Не удалось открыть «%@».";
 "Close %@ first." = "Сначала закройте %@.";
@@ -142,6 +143,7 @@
 "Putting back “%@”" = "Возвращаю «%@»";
 "%@ is deleting" = "Удаляет %@";
 "Moving “%@”" = "Убираю «%@»";
+"App removed" = "Программа удалена";
 "frees %@" = "даст %@";
 "Inside" = "Внутрь";
 "Look inside, ⌘↓" = "Открыть содержимое, ⌘↓";
@@ -339,6 +341,7 @@
 "Not everything marked can be made again: %@." = "Не всё отмеченное можно создать заново: %@.";
 "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "Отмечена %@ личная вещь. Сама она не появится снова.|Отмечены %@ личные вещи. Сами они не появятся снова.|Отмечено %@ личных вещей. Сами они не появятся снова.";
 "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "Отмечена %@ непонятная вещь. Сначала загляните внутрь.|Отмечены %@ непонятные вещи. Сначала загляните внутрь.|Отмечено %@ непонятных вещей. Сначала загляните внутрь.";
+"%@ thing of a removed app is marked. It comes back only with the app.|%@ things of removed apps are marked. They come back only with the apps." = "Отмечена %@ вещь удалённой программы. Она вернётся только вместе с программой.|Отмечены %@ вещи удалённых программ. Они вернутся только вместе с программами.|Отмечено %@ вещей удалённых программ. Они вернутся только вместе с программами.";
 "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ сборка ещё не проверена. Проверка будет перед переносом.|%@ сборки ещё не проверены. Проверка будет перед переносом.|%@ сборок ещё не проверены. Проверка будет перед переносом.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Отмечена %@ программа. Её можно установить снова.|Отмечены %@ программы. Их можно установить снова.|Отмечено %@ программ. Их можно установить снова.";
 "All of it comes back by itself: it downloads or builds again." = "Всё это вернётся само: скачается или соберётся заново.";

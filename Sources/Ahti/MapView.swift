@@ -278,7 +278,7 @@ struct MapView: View {
             }
             Text("\(it.what). \(Words.since(it)).").scaledFont(size: 12)
             if it.shares { Text(L("Frees \(Words.frees(it.frees)): some of the files are clones and share space with others.")).scaledFont(size: 12) }
-            Text(it.after).scaledFont(size: 12).foregroundStyle(tokens.mutedColor)
+            Text(model.leftoverText(it) ?? it.after).scaledFont(size: 12).foregroundStyle(tokens.mutedColor)
             if let git = model.gitText(it) { Text(git).scaledFont(size: 12) }
             if let a = model.advice[it.id] { Text(a.text).scaledFont(size: 12) }
             if it.opens { Text(L("Double-click to look inside.")).scaledFont(size: 11).foregroundStyle(tokens.mutedColor) }

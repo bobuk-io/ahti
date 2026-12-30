@@ -78,7 +78,7 @@ struct ThingsList: View {
             ForEach(listed) { it in
                 PickerRow(selected: it.id == model.selection, focused: focused && it.id == model.selection, palette: palette) {
                     ThingRow(item: it, marked: level.isMarked(it) && level.sealed == nil, locked: level.sealed != nil || !model.isIdle || it.fixed, advice: model.advice[it.id],
-                             git: model.gitText(it), unsaved: !model.gitRisks(it).isEmpty,
+                             leftover: model.leftoverText(it), git: model.gitText(it), unsaved: !model.gitRisks(it).isEmpty,
                              toggle: { model.toggle(it) }, enter: { open(it) })
                 }
                 .overlay(alignment: .top) { if it.id != listed.first?.id, it.id != model.selection { tokens.lineColor.frame(height: 1).padding(.horizontal, 12) } }
@@ -249,6 +249,8 @@ struct ThingRow: View {
     let marked: Bool
     let locked: Bool
     var advice: Advice?
+    /// Its app has been removed: what that means.
+    var leftover: String?
     var git: String?
     /// The removal would lose something that is nowhere else.
     var unsaved = false
@@ -266,6 +268,7 @@ struct ThingRow: View {
                     Text("\(item.what), \(Amount.span(days: item.idle))").lineLimit(1)
                 }
                 .scaledFont(size: 11).foregroundStyle(tokens.mutedColor)
+                if leftover != nil { Label(L("App removed"), systemImage: "app.dashed").labelStyle(GitLabel()).scaledFont(size: 11).foregroundStyle(tokens.inkColor) }
                 if let git {
                     Label(git, systemImage: unsaved ? "exclamationmark.triangle.fill" : "arrow.triangle.branch").labelStyle(GitLabel())
                         .scaledFont(size: 11).foregroundStyle(unsaved ? tokens.inkColor : tokens.mutedColor).lineLimit(3).fixedSize(horizontal: false, vertical: true)
@@ -284,7 +287,7 @@ struct ThingRow: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 4)
-        .help("\(Words.since(item)). \(item.after)\(item.shares ? L(" Frees \(Words.frees(item.frees)): some of the files are clones and share space with others.") : "")\(git.map { " \($0)." } ?? "")\(advice.map { " " + $0.text } ?? "")")
+        .help("\(Words.since(item)). \(leftover ?? item.after)\(item.shares ? L(" Frees \(Words.frees(item.frees)): some of the files are clones and share space with others.") : "")\(git.map { " \($0)." } ?? "")\(advice.map { " " + $0.text } ?? "")")
     }
 }
 

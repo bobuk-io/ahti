@@ -110,6 +110,43 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         #expect(m.level.settled && m.level.marked.isEmpty && m.level.items.allSatisfy(\.tied))
     }
 
+    /// Real sizes again. Every cache would be marked by its age, were it not for the one whose app is gone.
+    @Test func leftoverAppSelection() async throws {
+        let h = try Home(), names = ["installed", "removed", "running", "unsure", "unavailable", "malformed", "ambiguous"]
+        func rel(_ n: String) -> String { "Library/Containers/com.acme.\(n)/Data/Library/Caches" }
+        for n in names {
+            try h.file("\(rel(n))/x", 201_000_000, age: 400)
+            if n == "malformed" { try h.file("Library/Containers/com.acme.\(n)/\(Owner.note)", 100) }
+            else if n != "unavailable" { try h.note("Library/Containers/com.acme.\(n)", n == "ambiguous" ? "com.acme.other" : "com.acme.\(n)") }
+        }
+        let mac = Mac(appName: { $0 == "com.acme.installed" ? "Acme" : nil }, runs: { $0.contains("com.acme.running") }, installed: { $0 == "com.acme.unsure" ? nil : $0 == "com.acme.installed" })
+        let m = Model(places: h.places, remover: h.remover, key: { "" }, mac: mac)
+        m.level.least = 0; m.level.rest = 0
+        func it(_ n: String) throws -> Item { try #require(m.level.items.first { $0.path == "\(h.places.home)/\(rel(n))" }) }
+        await m.scan()
+        #expect(m.level.items.count == names.count && m.level.marked.isEmpty)
+        await m.learned()
+        for n in names {
+            #expect((m.leftoverText(try it(n)) != nil) == (n == "removed"), "\(n)")
+            #expect(m.level.isMarked(try it(n)) == (n != "removed"), "\(n)")
+        }
+        // Only by hand, to the Trash and back.
+        for n in names { m.toggle(try it(n)) }
+        #expect(m.level.marked == [try it("removed")] && m.summary.risk == .leftover(1))
+        await m.sweep()
+        #expect(!h.exists(rel("removed")) && names.filter { h.exists(rel($0)) }.count == names.count - 1 && m.level.items.count == names.count - 1)
+        await m.undo()
+        let back = try it("removed")
+        #expect(h.exists(rel("removed") + "/x") && m.leftoverText(back)?.contains("com.acme.removed") == true)
+        await m.enter(back)
+        #expect(m.level.items.count == 1 && m.level.items.allSatisfy { m.leftoverText($0) != nil } && m.level.marked.isEmpty)
+    }
+
+    /// Only asks macOS, about the Finder and about an app that nobody has made.
+    @Test func macOSTellsAnAppThatIsThereFromOneThatIsNot() {
+        #expect(Mac.live.installed("com.apple.finder") == true && Mac.live.installed("io.bobuk.ahti.nowhere") == false)
+    }
+
     @Test func whatWasAddedStaysAfterReadingTheDiskAgain() async throws {
         let h = try Home()
         try h.file("Projects/p/target/f", 210_000_000, age: 400); try h.file("Projects/p/Cargo.toml", 10); try h.file("Projects/p/src/a", 1000)

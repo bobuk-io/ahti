@@ -99,6 +99,7 @@
 "Double-click to look inside." = "Подвійне клацання відкриє вміст.";
 
 /* Model.swift */
+"The app %@ is no longer on this Mac. Its settings and data may still be here." = "Програми %@ більше немає на цьому Mac. Тут могли лишитися її налаштування й дані.";
 "“%@”" = "«%@»";
 "“%@” could not be opened." = "Не вдалося відкрити «%@».";
 "Close %@ first." = "Спершу закрийте %@.";
@@ -142,6 +143,7 @@
 "Putting back “%@”" = "Повертаю «%@»";
 "%@ is deleting" = "Видаляє %@";
 "Moving “%@”" = "Прибираю «%@»";
+"App removed" = "Програму видалено";
 "frees %@" = "дасть %@";
 "Inside" = "Всередину";
 "Look inside, ⌘↓" = "Відкрити вміст, ⌘↓";
@@ -339,6 +341,7 @@
 "Not everything marked can be made again: %@." = "Не все позначене можна створити знову: %@.";
 "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "Позначено %@ особисту річ. Сама вона не з’явиться знову.|Позначено %@ особисті речі. Самі вони не з’являться знову.|Позначено %@ особистих речей. Самі вони не з’являться знову.";
 "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "Позначено %@ незрозумілу річ. Спершу зазирніть усередину.|Позначено %@ незрозумілі речі. Спершу зазирніть усередину.|Позначено %@ незрозумілих речей. Спершу зазирніть усередину.";
+"%@ thing of a removed app is marked. It comes back only with the app.|%@ things of removed apps are marked. They come back only with the apps." = "Позначено %@ річ видаленої програми. Вона повернеться лише разом із програмою.|Позначено %@ речі видалених програм. Вони повернуться лише разом із програмами.|Позначено %@ речей видалених програм. Вони повернуться лише разом із програмами.";
 "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ збірку ще не перевірено. Перевірка буде перед перенесенням.|%@ збірки ще не перевірено. Перевірка буде перед перенесенням.|%@ збірок ще не перевірено. Перевірка буде перед перенесенням.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Позначено %@ програму. Її можна встановити знову.|Позначено %@ програми. Їх можна встановити знову.|Позначено %@ програм. Їх можна встановити знову.";
 "All of it comes back by itself: it downloads or builds again." = "Усе це повернеться саме: завантажиться або збереться знову.";

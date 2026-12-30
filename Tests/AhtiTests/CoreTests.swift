@@ -45,6 +45,12 @@ final class Home {
             return to
         }
     }
+    /// The note that macOS keeps in a container.
+    func note(_ folder: String, _ id: Any) throws {
+        try file("\(folder)/\(Owner.note)", 1)
+        try PropertyListSerialization.data(fromPropertyList: ["MCMMetadataIdentifier": id, "MCMMetadataContentClass": 2], format: .binary, options: 0)
+            .write(to: URL(fileURLWithPath: "\(places.home)/\(folder)/\(Owner.note)"))
+    }
     func exists(_ rel: String) -> Bool { FileManager.default.fileExists(atPath: "\(places.home)/\(rel)") }
 }
 
@@ -70,6 +76,44 @@ final class Home {
     @Test func connectedPartsAreSealed() {
         for rel in [".ollama/models", ".npm/_cacache", "Library/Developer/CoreSimulator/Devices", "Library/Application Support/MobileSync/Backup/1", "p/.git/objects", ".cache/huggingface/hub/models--a--b"] { #expect(Rules.sealed(rel) != nil) }
         for rel in [".npm", ".cache/huggingface/hub", "Library/Application Support/MobileSync/Backup", "p"] { #expect(Rules.sealed(rel) == nil) }
+    }
+
+    @Test func onlyTheNoteOfMacOSNamesAnOwner() throws {
+        let h = try Home(), uuid = "5E0C6A53-6B0B-4B5E-9E0B-0B7A3E1C2D4F"
+        func owner(_ folder: String) -> Owner { Owner.read("\(h.places.home)/Library/\(folder)/Data/Library/Caches", h.places) }
+        // The same identifier, or an app from the iPhone.
+        for (folder, id) in [("com.acme.app", "com.acme.app"), (uuid, "com.acme.phone")] {
+            try h.note("Library/Containers/\(folder)", id)
+            #expect(owner("Containers/\(folder)") == .app(id))
+        }
+        // Another app, no identifier, a part of the system, a group, a team, a part of an app.
+        for (folder, id) in [("com.acme.a", "com.acme.b"), ("com.acme.c", 7), ("word", "word"), (uuid, "com.apple.thing"), (uuid, "group.com.acme"), (uuid, "ABCDE12345.com.acme"),
+                             ("com.acme.LoginHelper", "com.acme.LoginHelper")] as [(String, Any)] {
+            try h.note("Library/Containers/\(folder)", id)
+            #expect(owner("Containers/\(folder)") == .unclear, "\(folder) \(id)")
+        }
+        // Shared by several apps, whatever the note says.
+        try h.note("Library/Group Containers/com.acme.app", "com.acme.app")
+        #expect(owner("Group Containers/com.acme.app") == .unclear)
+        // Only a name, a broken note, a link and a note that is closed.
+        try h.file("Library/Containers/com.acme.bare/x"); try h.file("Library/Containers/com.acme.broken/\(Owner.note)", 100)
+        try h.file("Library/Containers/com.acme.app2/x"); try h.note("Library/Containers/com.acme.closed", "com.acme.closed")
+        let real = "\(h.places.home)/Library/Containers/com.acme.app/\(Owner.note)", closed = "\(h.places.home)/Library/Containers/com.acme.closed/\(Owner.note)"
+        try FileManager.default.createSymbolicLink(atPath: real.replacing("acme.app", with: "acme.app2"), withDestinationPath: real)
+        chmod(closed, 0)
+        for n in ["bare", "broken", "app2", "closed"] { #expect(owner("Containers/com.acme.\(n)") == .unclear, "\(n)") }
+        #expect(Owner.read("\(h.places.home)/Library/Caches/com.acme.app", h.places) == .unclear)
+    }
+
+    @Test func anAppIsRemovedOnlyWhenEveryAnswerIsNo() {
+        let app = Owner.app("com.acme.app.share")
+        func ask(_ o: Owner = app, named: String? = nil, installed: [String: Bool?] = [:], runs: String? = nil) -> Owner {
+            o.checked(named: { $0 == named }, installed: { installed[$0] ?? false }, runs: { ids in runs.map(ids.contains) ?? false })
+        }
+        #expect(ask() == .removed("com.acme.app.share") && ask(.unclear) == .unclear)
+        // The app that it is a part of counts as well.
+        #expect(ask(named: "com.acme.app") == app && ask(installed: ["com.acme.app": true]) == app && ask(runs: "com.acme.app") == app)
+        #expect(ask(installed: ["com.acme.app": Bool?.none]) == app)
     }
 }
 
