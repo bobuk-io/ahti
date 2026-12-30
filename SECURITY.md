@@ -13,7 +13,9 @@ guaranteed response or fix deadline. Fixes target the latest version.
 
 - Things go to the Trash and can be put back. Before each move the file is checked again: the same
   file, no links on the way, an allowed place. Parts that only their own program can remove (uv,
-  npm, Ollama, simulators, Android SDK) are deleted after a question.
+  npm, Ollama, simulators, Android SDK, the build cache of Docker) are deleted after a question.
+- Docker is asked only through a known socket of this Mac, which is worked out from files and variables before
+  `docker` starts and again before a removal. A server is never contacted, and only `docker builder prune` runs.
 - Mail, messages, passwords, iCloud files, `.ssh` and other private places are never listed.
 - From the folders of AI agents only the parts named in a table can be removed; logins, settings, memory
   and databases are refused. No conversation is read: names, sizes and dates only. Before the move

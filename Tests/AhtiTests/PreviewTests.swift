@@ -153,6 +153,25 @@ import Testing
         tool.level.items.prefix(3).forEach(tool.toggle)
         try await draw(tool, out, "tool")
         try await list(tool, out, "tool-large", scale: 1.6)
+
+        // The build cache of a made-up Docker: beside Docker's disk, marked, and gone.
+        let d = try FakeDocker(try Home()), disk = "Library/Containers/com.docker.docker"
+        try d.home.file("\(disk)/Data/Docker.raw", 210_000_000)
+        try d.socket(); try d.says("12.5GB"); try d.says("0B", "after")
+        d.env = ["DOCKER_HOST": "unix://\(d.home.places.home)/\(FakeDocker.own)"]
+        let docker = Model(places: d.places, remover: Remover(places: d.places), key: { "" })
+        await docker.scan(); await docker.learned()
+        docker.level.items = docker.level.items.map { var it = $0; if it.path.hasSuffix(disk) { it.bytes = 64_000_000_000; it.idle = 95 }; return it }
+        docker.level.rest = 30
+        try await draw(docker, out, "docker-map")
+        await docker.enter(try #require(docker.level.items.first { $0.path.hasSuffix(disk) }))
+        try await draw(docker, out, "docker-disk")
+        docker.up()
+        await docker.enter(try #require(docker.level.items.first { $0.id == Docker.path }))
+        docker.level.items.forEach(docker.toggle)
+        try await draw(docker, out, "docker-cache")
+        await docker.cleanByTool()
+        try await list(docker, out, "docker-done")
     }
 
     /// Heaps of things with long and short names, a few of them clones, some at one and the same place.

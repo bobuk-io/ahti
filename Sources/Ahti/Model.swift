@@ -61,6 +61,9 @@ struct Level {
     private(set) var count = Tally.Count()
     private(set) var closed = 0
     private(set) var free: UInt64 = 0
+    /// What Docker says about its build cache; nil until it has answered.
+    private(set) var docker: Docker.Reading?
+    @ObservationIgnored private var dockerReader: Task<Void, Never>?
     private(set) var scanned = false
     /// Sweeps that can still be taken back, the last one at the end.
     private(set) var swept: [[Moved]] = []
@@ -172,7 +175,32 @@ struct Level {
         closed = count.closed
         free = places.free
         scanned = true
+        askDocker()
         learn()
+    }
+
+    /// Apart from the learning: a Docker that hangs holds up nothing else.
+    private func askDocker() {
+        dockerReader?.cancel()
+        docker = nil
+        guard let docker = places.docker else { return }
+        dockerReader = Task {
+            let progress = Tally()
+            let got = await withTaskCancellationHandler { await offMain(.utility) { docker.measure(progress) } } onCancel: { progress.stop() }
+            if !Task.isCancelled { know(got) }
+        }
+    }
+
+    /// The build cache stands on the first map beside Docker's disk, and in the list: nothing tells how old it is.
+    private func know(_ reading: Docker.Reading) {
+        docker = reading
+        let old = levels[0].items.first { $0.id == Docker.path }
+        levels[0].items.removeAll { $0.id == Docker.path }
+        guard let it = Docker.item(reading) else { return }
+        levels[0].items = (levels[0].items + [advised(it)]).sorted { $0.bytes > $1.bytes }
+        if old != nil { return }
+        levels[0].pinned.insert(it.id)
+        levels[0].scale = .fitting(levels[0].items, whole: true)
     }
 
     /// Learns the slow things while the map is already in use: last launches, the systems of the
@@ -191,7 +219,7 @@ struct Level {
     }
 
     /// For the tests: waits until everything is known.
-    func learned() async { await learner?.value; await asker?.value }
+    func learned() async { await learner?.value; await asker?.value; await dockerReader?.value }
 
     private func learnAll() async {
         let items = levels[0].items
@@ -399,6 +427,7 @@ struct Level {
             if !progress.stopped { note = L("“\(it.name)” could not be opened.") }
             return
         }
+        if let docker = got.docker { dockerReader?.cancel(); know(docker) }
         levels.append(level(it, got))
         selection = nil
         askGit()
@@ -410,6 +439,8 @@ struct Level {
         let scale = Scale.fitting(got.items, whole: false)
         // What lies in the folder of a removed app was left by it as well.
         let owners = level.leftBy(it) == nil ? [:] : Dictionary(got.items.map { ($0.id, level.owners[it.id]!) }) { a, _ in a }
+        // Docker's disk opens only to look; beside that it says what its build cache would give back.
+        if Rules.isDockerDisk(it.path), let why = got.sealed, let docker { got.sealed = "\(why) \(Docker.text(docker))" }
         return Level(folder: it, items: got.items, restBytes: got.restBytes, restCount: got.restCount, sealed: got.sealed, tool: got.tool, remainder: got.rest, closes: got.closes,
                      least: UInt64(scale.low), rest: 0, scale: scale, owners: owners)
     }
@@ -524,6 +555,7 @@ struct Level {
         let got = await read(.look(folder.name), { look(inside: folder, places, progress: $0) })
         // Stopped or unreadable: say nothing about what has gone.
         guard let now = got else { note = failure ?? L("What is left could not be checked. Read the disk again."); return }
+        if let docker = now.docker { return pruned(marked, of: folder, now, docker, failure) }
         // Believe the disk, not the answer.
         let left = marked.filter { it in now.tool == tool && now.items.contains { $0.id == it.id } }
         let gone = marked.filter { it in !left.contains { $0.id == it.id } }
@@ -542,6 +574,22 @@ struct Level {
         else if let first = left.first { said.append(L("\(tool.name) did not remove: \(first.name)") + (left.count > 1 ? L(", and \(left.count - 1) more.") : ".")) }
         note = said.joined(separator: " ")
         free = places.free
+    }
+
+    /// The estimate after a prune is the outcome, whatever the program said.
+    private func pruned(_ marked: [Item], of folder: Item, _ now: Inside, _ reading: Docker.Reading, _ failure: String?) {
+        dockerReader?.cancel()
+        know(reading)
+        var folder = folder
+        folder.bytes = now.bytes
+        level = level(folder, now)
+        free = places.free
+        if let failure { note = failure.hasSuffix(".") ? failure : failure + "."; return }
+        // Another Docker may have answered meanwhile, and its numbers say nothing about this one.
+        guard case .success(let cache) = reading, marked.contains(where: { $0.order == cache.endpoint.order }) else { note = L("What is left of the build cache could not be checked. Read the disk again."); return }
+        let before = marked.reduce(0) { $0 + $1.bytes }
+        guard cache.bytes < before else { note = L("docker did not make the build cache smaller."); return }
+        note = L("Build cache deleted: \(Words.frees(before - cache.bytes)) came free on Docker's disk.") + (cache.bytes == 0 ? "" : " " + L("Left: \(Amount.size(cache.bytes))."))
     }
 
     func askJev() async {

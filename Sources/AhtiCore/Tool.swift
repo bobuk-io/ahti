@@ -4,7 +4,7 @@ import Foundation
 /// Stores whose parts only their own program may remove. There is no Trash and no way back here, so
 /// the window asks first, and looks again afterwards: some of these programs report success anyway.
 public enum Tool: String, Sendable, CaseIterable {
-    case uv, uvTools, npm, ollama, huggingFace, simulators, systems, androidSDK
+    case uv, uvTools, npm, ollama, huggingFace, simulators, systems, androidSDK, docker
 
     public var name: String {
         switch self {
@@ -14,6 +14,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .huggingFace: "hf"
         case .simulators, .systems: L("simctl from Xcode")
         case .androidSDK: "sdkmanager"
+        case .docker: "docker"
         }
     }
     public var button: String {
@@ -26,6 +27,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .simulators: L("Delete Simulators…")
         case .systems: L("Delete Systems…")
         case .androidSDK: L("Delete from the Android SDK…")
+        case .docker: L("Delete the Build Cache…")
         }
     }
     public func question(_ n: Int) -> String {
@@ -38,6 +40,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .simulators: L(n, "Delete %@ simulator?|Delete %@ simulators?")
         case .systems: L(n, "Delete %@ simulator system?|Delete %@ simulator systems?")
         case .androidSDK: L(n, "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?")
+        case .docker: L("Delete the Docker build cache?")
         }
     }
     public var warning: String {
@@ -51,6 +54,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .simulators: L("\(by). The apps and data inside are lost.")
         case .systems: L("\(by), but Xcode downloads them again. Simulators with these systems stop working.")
         case .androidSDK: L("\(by), but Android Studio downloads everything again. Emulators on the deleted images stop working.")
+        case .docker: L("\(by). All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay.")
         }
     }
 
@@ -58,6 +62,7 @@ public enum Tool: String, Sendable, CaseIterable {
     static func of(_ path: String, rel: String?) -> Tool? {
         let fm = FileManager.default
         if path == Runtimes.path { return .systems }
+        if path == Docker.path { return .docker }
         if UvCache.isCache(path) { return .uv }
         if rel == ".local/share/uv/tools" { return .uvTools }
         if rel == ".npm/_cacache" { return .npm }
@@ -77,6 +82,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .ollama: order.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9._\/:-]*/) != nil
         case .huggingFace: order.wholeMatch(of: /(model|dataset|space)\/[A-Za-z0-9][A-Za-z0-9._\/-]*/) != nil
         case .androidSDK: order.wholeMatch(of: /[a-z][a-z0-9-]*(;[A-Za-z0-9._-]+)*/) != nil
+        case .docker: Docker.Endpoint(order: order) != nil
         }
     }
 
@@ -102,6 +108,7 @@ public enum Tool: String, Sendable, CaseIterable {
             if let set = env["AHTI_HF"] { list.append(set) }
             dirs.append("\(mise)/shims")
         case .simulators, .systems: return places.xcrun
+        case .docker: return places.docker?.program
         case .androidSDK:
             file = "sdkmanager"
             list.append("\(folder)/cmdline-tools/latest/bin/sdkmanager")
@@ -124,10 +131,12 @@ public enum Tool: String, Sendable, CaseIterable {
         case .simulators: [["simctl", "--set", folder, "delete"] + orders]
         case .systems: orders.map { ["simctl", "runtime", "delete", $0] }
         case .androidSDK: [["--sdk_root=\(folder)", "--uninstall"] + orders]
+        case .docker: orders.compactMap(Docker.Endpoint.init(order:)).map { Docker.arguments(Docker.prune, at: $0) }
         }
     }
 
     func environment(_ places: Places, program: String, folder: String, env: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        if self == .docker { return Docker.environment(places.home, program: program) }
         var out = ["HOME": places.home, "PATH": "\((program as NSString).deletingLastPathComponent):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]
         if self == .androidSDK {
             let java = [env["JAVA_HOME"], "/Applications/Android Studio.app/Contents/jbr/Contents/Home", "/opt/homebrew/opt/openjdk"].compactMap { $0 }
@@ -150,6 +159,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .simulators: devices(item, tally, now)
         case .systems: Runtimes.look(places, now: now)
         case .androidSDK: android(item, tally, now)
+        case .docker: places.docker.map { Docker.inside($0.measure(tally)) }
         }
     }
 

@@ -265,7 +265,7 @@ struct ThingRow: View {
                 Text(item.name).scaledFont(size: 13, weight: .semibold).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 4) {
                     Circle().fill(item.care.color).frame(width: 6, height: 6)
-                    Text("\(item.what), \(Amount.span(days: item.idle))").lineLimit(1)
+                    Text(Words.line(item)).lineLimit(1)
                 }
                 .scaledFont(size: 11).foregroundStyle(tokens.mutedColor)
                 if leftover != nil { Label(L("App removed"), systemImage: "app.dashed").labelStyle(GitLabel()).scaledFont(size: 11).foregroundStyle(tokens.inkColor) }

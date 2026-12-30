@@ -37,7 +37,8 @@ Double-click a folder and it opens into parts with names, not into files:
 | Go | modules by name, installed versions | | build cache |
 | Python | conda environments, versions (pyenv, uv) | uv cache, uv tools | pip cache, pipx programs |
 | Java and others | Maven, Gradle, SDKMAN, asdf, mise, rbenv, CocoaPods, Dart, Homebrew downloads, Vagrant boxes, Playwright browsers | | |
-| Emulators | Android emulators (each with its `.ini`) | simulators and their iOS systems (`simctl`), Android SDK packages (`sdkmanager`) | Lima, Colima, Docker |
+| Emulators | Android emulators (each with its `.ini`) | simulators and their iOS systems (`simctl`), Android SDK packages (`sdkmanager`) | Lima, Colima |
+| Docker | | build cache (`docker builder prune`) | the disk with images, containers and volumes |
 | AI agents | conversations by project or month, pictures and plans from them, copies for undo, caches, logs, add-ons, old versions of the agent, worktrees | | |
 | Models | LM Studio, Hugging Face | Ollama; Hugging Face with a shared store (`hf cache rm`) | parts of one model |
 | Not for work | Steam games, Minecraft worlds and files, renders in Final Cut and iMovie libraries, Lightroom previews, Adobe, Resolve and Spotify caches, iPhone firmware, CrossOver bottles | | Telegram, WhatsApp, device backups |
@@ -92,7 +93,7 @@ itself, blue is a program, orange is personal, grey is unclear.
 ## What it does not do
 
 - **It deletes nothing by itself.** Things go to the Trash, and only when you press the button. A few parts can only be
-  removed by their own program (`simctl`, `sdkmanager`, uv, npm, Ollama); that has no way back, so Ahti asks first.
+  removed by their own program (`simctl`, `sdkmanager`, uv, npm, Ollama, `docker`); that has no way back, so Ahti asks first.
 - **It marks in advance only what comes back.** Caches and builds untouched for 7 days and programs with a known last
   launch. Personal and unclear things, models, simulators and toolchains are never marked, and inside a folder nothing is.
   A build is marked only after a look at what is in it. When a part of it cannot be read, or it lies in a repository and
@@ -101,6 +102,14 @@ itself, blue is a program, orange is personal, grey is unclear.
 - Mail, messages, passwords, iCloud files, `.ssh`, `.config` and other private places are never listed.
 - Before a move every thing is checked again: same file, no links on the way, allowed place, and git and the insides of
   builds once more. If something has come into it meanwhile, Ahti asks first, and nothing moves until you answer.
+- **Of Docker it removes only the build cache, and only on this Mac.** The estimate comes from Docker and stands on the map
+  apart from Docker's disk, when it is 200 MB or more. After your yes, `docker builder prune` deletes all build cache that is
+  not in use, past the Trash and with no way back, and the next builds take longer. Images, containers and volumes stay. The
+  space comes free on Docker's disk; the Mac gets it when that disk shrinks.
+  Ahti first works out which Docker the context and `DOCKER_HOST` mean, and does it again right before the removal. It
+  uses only the sockets of Docker Desktop, OrbStack, Colima, Lima and Rancher Desktop in their usual places. Any other
+  connection, such as a server or Docker Offload, is not contacted, not even to measure. With Docker missing or stopped,
+  everything else works as before.
 - Steam, Final Cut and a running Android emulator must be closed first.
 - A folder that does not look as expected is shown as it is; for uv, npm, Ollama, simulators and the Android SDK it can
   then only be looked at.
@@ -156,8 +165,8 @@ the map, whether the builds are only builds, and whose containers have lost thei
 noted repositories and keys on its way, so no folder is walked again for that, and git gets two short questions per
 repository, however many builds lie in it. Until all of it is known the app marks nothing by itself.
 
-`AHTI_HOME` and `AHTI_APPS` point the app at another tree. With them and `BOBUKKIT_PREVIEW_DIR=DIR`,
-`swift test --filter Preview` draws the window. `AHTI_UV_SAMPLE=CACHE` runs the real uv on a copy. `AHTI_REAL_HOME=DIR`
+`AHTI_HOME` and `AHTI_APPS` point the app at another tree, where Docker is off until `AHTI_DOCKER` names a program. With
+them and `BOBUKKIT_PREVIEW_DIR=DIR`, `swift test --filter Preview` draws the window. `AHTI_UV_SAMPLE=CACHE` runs the real uv on a copy. `AHTI_REAL_HOME=DIR`
 lets the real npm, uv, simctl and sdkmanager remove one thing each from a prepared home folder. `AHTI_REAL_TRASH=1`
 moves made-up folders to the real Trash and back.
 

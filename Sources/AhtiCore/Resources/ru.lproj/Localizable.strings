@@ -114,6 +114,10 @@
 "Deleted: %@. Freed %@." = "Удалено: %@. Освободилось %@.";
 "%@ did not remove: %@" = "%@ не убрал: %@";
 ", and %@ more." = ", и ещё %@.";
+"What is left of the build cache could not be checked. Read the disk again." = "Не удалось проверить, что осталось от кэша сборок. Прочитайте диск ещё раз.";
+"docker did not make the build cache smaller." = "docker не уменьшил кэш сборок.";
+"Build cache deleted: %@ came free on Docker's disk." = "Кэш сборок удалён: на диске Docker освободилось %@.";
+"Left: %@." = "Осталось: %@.";
 "Jev does not know these folders." = "Jev не узнал эти папки.";
 "Jev knows %@ of %@. They are not marked by themselves." = "Jev узнал %@ из %@. Сами они не отмечены.";
 "Jev did not answer. Try again later." = "Jev не ответил. Попробуйте позже.";
@@ -252,6 +256,19 @@
 "%@ has it open, close it first" = "Сейчас открыто программой %@, сначала закройте её";
 "The agent wrote here less than an hour ago, the chat still goes on" = "Агент писал сюда меньше часа назад, разговор ещё идёт";
 
+/* Docker.swift */
+"The program docker was not found, so the build cache is not measured." = "Программа docker не найдена, поэтому кэш сборок не измерен.";
+"Docker is connected to another computer. Ahti cleans the build cache only on this Mac." = "Docker подключён к другому компьютеру. Ahti чистит кэш сборок только на этом Mac.";
+"Ahti cannot tell that this Docker connection stays on this Mac, so it leaves the build cache alone." = "Неясно, ведёт ли это подключение Docker к этому Mac, поэтому Ahti не трогает кэш сборок.";
+"Docker is not running, so the build cache is not measured." = "Docker не запущен, поэтому кэш сборок не измерен.";
+"Docker did not say how much its build cache takes." = "Docker не сообщил, сколько занимает кэш сборок.";
+"The Docker connection has changed since the build cache was measured. Nothing was deleted." = "Подключение Docker изменилось после измерения кэша сборок. Ничего не удалено.";
+"Docker build cache" = "Кэш сборок Docker";
+"Docker's estimate" = "Оценка Docker";
+"The next builds take longer, because they make it again." = "Следующие сборки пройдут дольше: они создадут его заново.";
+"Its build cache has nothing to give back." = "В его кэше сборок нечего освобождать.";
+"Its build cache can give back about %@." = "Его кэш сборок может освободить около %@.";
+
 /* Git.swift */
 "git does not keep this" = "git это не хранит";
 "not committed: " = "не закоммичено: ";
@@ -345,8 +362,10 @@
 "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ сборка ещё не проверена. Проверка будет перед переносом.|%@ сборки ещё не проверены. Проверка будет перед переносом.|%@ сборок ещё не проверены. Проверка будет перед переносом.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Отмечена %@ программа. Её можно установить снова.|Отмечены %@ программы. Их можно установить снова.|Отмечено %@ программ. Их можно установить снова.";
 "All of it comes back by itself: it downloads or builds again." = "Всё это вернётся само: скачается или соберётся заново.";
+"It is deleted for good, and the next builds take longer." = "Кэш удалится навсегда, и следующие сборки пройдут дольше.";
 "Nothing marked" = "Ничего не отмечено";
 "Marked %@ of %@" = "Отмечено %@ из %@";
+"Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks." = "Это оценка Docker. Место освободится на диске Docker, а Mac получит его, когда этот диск уменьшится.";
 "Counting what comes free…" = "Считаю, сколько освободится…";
 "Comes free when you empty the Trash." = "Освободится, когда вы очистите Корзину.";
 "At most. Comes free when you empty the Trash." = "Это самое большее. Освободится, когда вы очистите Корзину.";
@@ -496,7 +515,7 @@
 "Ollama models share parts. Delete them with ollama rm." = "Модели Ollama делят общие части. Удаляйте их командой ollama rm.";
 "pnpm packages share files. pnpm store prune removes what is not needed." = "Пакеты pnpm делят общие файлы. Лишнее убирает pnpm store prune.";
 "The npm cache could not be read. npm cache clean --force cleans it." = "Не удалось разобрать кэш npm. Его чистит npm cache clean --force.";
-"Docker keeps everything on one disk. docker system prune frees the space." = "Docker хранит всё одним диском. Место освобождает docker system prune.";
+"Docker keeps everything on one disk, so its parts cannot be removed here." = "Docker хранит всё на одном диске, поэтому удалить его части здесь нельзя.";
 "Simulators are removed in Xcode: Window, Devices and Simulators." = "Симуляторы удаляются в Xcode: Window, Devices and Simulators.";
 "A backup works only as a whole." = "Резервная копия работает только целиком.";
 "A git history works only as a whole." = "История git работает только целиком.";
@@ -610,6 +629,7 @@
 "Delete Simulators…" = "Удалить симуляторы…";
 "Delete Systems…" = "Удалить системы…";
 "Delete from the Android SDK…" = "Удалить из Android SDK…";
+"Delete the Build Cache…" = "Удалить кэш сборок…";
 "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?" = "Убрать из кэша uv %@ пакет?|Убрать из кэша uv %@ пакета?|Убрать из кэша uv %@ пакетов?";
 "Delete %@ uv tool?|Delete %@ uv tools?" = "Удалить %@ программу uv?|Удалить %@ программы uv?|Удалить %@ программ uv?";
 "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?" = "Убрать из кэша npm %@ пакет?|Убрать из кэша npm %@ пакета?|Убрать из кэша npm %@ пакетов?";
@@ -618,6 +638,7 @@
 "Delete %@ simulator?|Delete %@ simulators?" = "Удалить %@ симулятор?|Удалить %@ симулятора?|Удалить %@ симуляторов?";
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Удалить %@ систему симуляторов?|Удалить %@ системы симуляторов?|Удалить %@ систем симуляторов?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Удалить %@ часть Android SDK?|Удалить %@ части Android SDK?|Удалить %@ частей Android SDK?";
+"Delete the Docker build cache?" = "Удалить кэш сборок Docker?";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, но uv скачает пакеты снова. Готовые окружения обычно не страдают.";
 "%@, but uv tool install brings the programs back." = "%@, но программы ставятся снова командой uv tool install.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, но npm скачает пакеты снова. Проекты не пострадают.";
@@ -626,6 +647,7 @@
 "%@. The apps and data inside are lost." = "%@. Программы и данные внутри пропадут.";
 "%@, but Xcode downloads them again. Simulators with these systems stop working." = "%@, но Xcode скачает их снова. Симуляторы на этих системах перестанут запускаться.";
 "%@, but Android Studio downloads everything again. Emulators on the deleted images stop working." = "%@, но Android Studio скачает всё снова. Эмуляторы на удалённых образах перестанут запускаться.";
+"%@. All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay." = "%@. Весь неиспользуемый кэш сборок удалится навсегда, и следующие сборки пройдут дольше. Образы, контейнеры и тома останутся.";
 "uv tool install brings it back." = "Поставится снова через uv tool install.";
 "Index and service files" = "Указатель и служебное";
 "Ollama model" = "Модель Ollama";
@@ -656,6 +678,7 @@
 "Comes back" = "Вернётся само";
 "Personal" = "Личное";
 "Unclear" = "Непонятно";
+"Last use unknown" = "Когда использовалось, неизвестно";
 "Opened today" = "Открывали сегодня";
 "Not opened for %@" = "Не открывали %@";
 "Changed today" = "Менялось сегодня";

@@ -25,6 +25,9 @@
 - A build (`Rule.build`) lies among a person's files. The app marks it only when `Git.check` has passed it
   (`Level.cleared`), from what the walk noted (`Finds`), with no second walk; before the move it is read again. A part
   that could not be read and a git that gives no answer are risks. New kinds of builds use `Rules.build`, never `regen`.
+- `Docker` works out the connection from files and variables and starts `docker` only with the `--host` of a known socket of
+  this Mac (`Docker.isKnown`), again right before a prune. The only command that changes anything there is `docker builder prune`.
+  Tests use `FakeDocker`, never a real one.
 - `Agent.all` lists the folders of AI agents and is an allow list: a part that is not in the table is
   hidden and `Rules.mayRemove` refuses it, so a new file of an agent is safe until someone has read
   what it is. Conversations and everything made in them are personal, never recreatable. Take paths

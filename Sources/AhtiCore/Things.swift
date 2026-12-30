@@ -2,7 +2,7 @@ import CoreServices
 import Foundation
 
 /// How the time of last use is known.
-public enum Trace: Sendable { case opened, changed, never }
+public enum Trace: Sendable { case opened, changed, never, unknown }
 
 /// One thing on the map.
 public struct Item: Identifiable, Sendable, Equatable {
@@ -234,14 +234,17 @@ public struct Places: Sendable {
     public var xcrun: String?
     /// The program git; nil when the Mac has none, or in tests that do not need it.
     public var git: String?
-    public init(home: String, apps: String, xcrun: String? = nil, git: String? = nil) { self.home = home; self.apps = apps; self.xcrun = xcrun; self.git = git }
+    /// Docker and how it is reached; nil in tests that do not need it.
+    public var docker: Docker?
+    public init(home: String, apps: String, xcrun: String? = nil, git: String? = nil, docker: Docker? = nil) { self.home = home; self.apps = apps; self.xcrun = xcrun; self.git = git; self.docker = docker }
     public static let current: Places = {
         let env = ProcessInfo.processInfo.environment
         // Without Xcode, xcrun would ask the person to install it.
         let xcode = ["/Applications/Xcode.app", "/var/db/xcode_select_link"].contains { FileManager.default.fileExists(atPath: $0) }
         let git = (["/opt/homebrew/bin/git", "/usr/local/bin/git"] + (xcode || FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools") ? ["/usr/bin/git"] : [])).first { FileManager.default.isExecutableFile(atPath: $0) }
-        return Places(home: env["AHTI_HOME"] ?? NSHomeDirectory(), apps: env["AHTI_APPS"] ?? "/Applications",
-                      xcrun: env["AHTI_HOME"] == nil && xcode ? "/usr/bin/xcrun" : env["AHTI_XCRUN"], git: git)
+        let home = env["AHTI_HOME"] ?? NSHomeDirectory()
+        return Places(home: home, apps: env["AHTI_APPS"] ?? "/Applications",
+                      xcrun: env["AHTI_HOME"] == nil && xcode ? "/usr/bin/xcrun" : env["AHTI_XCRUN"], git: git, docker: .here(home))
     }()
     /// The path below the home folder, or nil for anything outside it.
     public func rel(_ path: String) -> String? { path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil }

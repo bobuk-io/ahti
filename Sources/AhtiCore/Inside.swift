@@ -12,6 +12,8 @@ public struct Inside: Sendable {
     public var sealed: String?
     /// Only this program may remove the parts.
     public var tool: Tool?
+    /// What Docker said, when this is its build cache.
+    public var docker: Docker.Reading?
     /// What the unlisted remainder is, when it has a name.
     public var rest: String?
     /// Must not run while its files are moved.

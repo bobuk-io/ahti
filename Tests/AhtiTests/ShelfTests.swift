@@ -1,5 +1,6 @@
 @testable import Ahti
 @testable import AhtiCore
+import CryptoKit
 import Foundation
 import Testing
 
@@ -10,6 +11,59 @@ extension Home {
     }
     func inside(_ rel: String) throws -> Inside { try #require(look(inside: item(rel), places, progress: Tally())) }
     func names(_ rel: String) throws -> Set<String> { Set(try inside(rel).items.map(\.name)) }
+}
+
+/// A made-up Docker: a program that writes down every call, sockets nobody listens on, and variables of its own.
+final class FakeDocker: @unchecked Sendable {
+    let home: Home
+    private let lock = NSLock()
+    private var set: [String: String] = [:]
+    var env: [String: String] { get { lock.withLock { set } } set { lock.withLock { set = newValue } } }
+    static let own = ".docker/run/docker.sock"
+
+    init(_ home: Home) throws {
+        self.home = home
+        try home.file("../docker/log", 0)
+        // Says what lies in "df"; a prune puts "after" in its place.
+        _ = try home.dir.executable("docker/docker", script: """
+        cd "$(dirname "$0")"
+        echo "$@ [$DOCKER_CONFIG $DOCKER_BUILDKIT$DOCKER_HOST$DOCKER_CONTEXT$BUILDX_BUILDER]" >> log
+        case "$*" in
+        *" system df --format {{json .}}") [ -e df ] && cat df || { echo "Cannot connect to the Docker daemon at $2. Is the docker daemon running?" >&2; exit 1; } ;;
+        *" builder prune --all --force") printf 'DEPRECATED: The legacy builder is deprecated.\\n\\n' >&2; [ -e after ] && mv after df || { echo "Error response from daemon: busy" >&2; exit 1; } ;;
+        *) exit 9 ;;
+        esac
+        """)
+    }
+    private var folder: String { (home.places.home as NSString).deletingLastPathComponent + "/docker" }
+    var docker: Docker { Docker(programs: ["\(folder)/docker"], home: home.places.home, usual: "\(folder)/docker.sock") { [self] in env } }
+    var places: Places { var p = home.places; p.docker = docker; return p }
+    var log: [String] { ((try? String(contentsOfFile: "\(folder)/log", encoding: .utf8)) ?? "").split(separator: "\n").map { $0.replacingOccurrences(of: home.places.home, with: "~") } }
+    static func call(_ command: String, at socket: String = "~/\(own)") -> String { "--host unix://\(socket) \(command) [/var/empty 0]" }
+    static let df = call("system df --format {{json .}}"), prune = call("builder prune --all --force")
+
+    /// The other kinds of things are there too, and much bigger.
+    func says(_ reclaimable: String, _ file: String = "df") throws {
+        let lines = [("Images", "90GB (90%)"), ("Containers", "80GB (80%)"), ("Local Volumes", "70GB (70%)"), ("Build Cache", reclaimable)]
+        try home.text("../docker/\(file)", lines.map { #"{"Active":"1","Reclaimable":"\#($0.1)","Size":"99GB","TotalCount":"9","Type":"\#($0.0)"}"# + "\n" }.joined())
+    }
+    /// A socket has a short name when it is made, and a home of the tests is long.
+    func socket(_ rel: String = own) throws {
+        let short = NSTemporaryDirectory() + "s\(UInt32.random(in: 0 ... .max))", to = "\(home.places.home)/\(rel)", fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        defer { close(fd) }
+        var a = sockaddr_un()
+        a.sun_family = sa_family_t(AF_UNIX)
+        try #require(short.utf8.count < MemoryLayout.size(ofValue: a.sun_path))
+        withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: short.utf8) }
+        try #require(withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } } == 0)
+        try FileManager.default.createDirectory(atPath: (to as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try #require(rename(short, to) == 0)
+    }
+    func context(_ name: String, _ host: String) throws {
+        let id = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
+        try home.text(".docker/contexts/meta/\(id)/meta.json", #"{"Name":"\#(name)","Metadata":{},"Endpoints":{"docker":{"Host":"\#(host)","SkipTLSVerify":false}}}"#)
+    }
+    func use(_ name: String) throws { try home.text(".docker/config.json", #"{"auths":{},"currentContext":"\#(name)"}"#) }
 }
 
 /// Every shelf on a made-up tree of the real layout.
@@ -264,6 +318,101 @@ extension Home {
         m.toggle(try #require(m.level.items.first))
         await m.sweep()
         #expect(m.note == "Close Final Cut Pro first." && h.exists("Movies/F.fcpbundle/E/Render Files/a"))
+    }
+
+    /// Which socket is asked, by variables and contexts; whatever is not surely on this Mac is never even called.
+    @Test(arguments: [
+        // The usual socket is a link to the one of Docker Desktop.
+        ([:], nil, FakeDocker.own, nil), (["DOCKER_HOST": " ", "DOCKER_CONTEXT": "default"], "far", FakeDocker.own, nil),
+        ([:], "colima", ".colima/default/docker.sock", nil), (["DOCKER_CONTEXT": "colima"], "far", ".colima/default/docker.sock", nil),
+        (["DOCKER_HOST": "unix://~/.docker/run/docker.sock", "DOCKER_CONTEXT": "far"], "far", FakeDocker.own, nil),
+        ([:], "far", nil, .remote), (["DOCKER_CONTEXT": "far"], "colima", nil, .remote), (["DOCKER_HOST": "ssh://me@build.example"], "colima", nil, .remote),
+        (["DOCKER_HOST": "10.0.0.7:2375"], nil, nil, .remote), (["DOCKER_TLS_VERIFY": "1"], nil, nil, .remote),
+        // A socket of this Mac with a server far away behind it, by name and through a link.
+        ([:], "cloud", nil, .unknown), (["DOCKER_HOST": "unix://~/.rd/docker.sock"], nil, nil, .unknown), (["DOCKER_HOST": "unix://~/.docker/run/../cloud/docker.sock"], nil, nil, .unknown),
+        (["DOCKER_CONTEXT": "gone"], nil, nil, .unknown), (["DOCKER_CONFIG": "~/broken"], nil, nil, .unknown),
+        (["DOCKER_HOST": "unix://~/.orbstack/run/docker.sock"], nil, nil, .stopped),
+    ] as [([String: String], String?, String?, Docker.Trouble?)])
+    func dockerIsAskedOnlyThroughASocketOfThisMac(_ env: [String: String], _ chosen: String?, _ socket: String?, _ trouble: Docker.Trouble?) throws {
+        let h = try Home(), d = try FakeDocker(h)
+        try d.says("5GB")
+        for s in [FakeDocker.own, ".colima/default/docker.sock", ".docker/cloud/docker.sock"] { try d.socket(s) }
+        try h.text("broken/config.json", "{")
+        try FileManager.default.createSymbolicLink(atPath: d.docker.usual, withDestinationPath: "\(h.places.home)/\(FakeDocker.own)")
+        try h.file(".rd/x", 1)
+        try FileManager.default.createSymbolicLink(atPath: "\(h.places.home)/.rd/docker.sock", withDestinationPath: "\(h.places.home)/.docker/cloud/docker.sock")
+        try d.context("far", "tcp://build.example:2376"); try d.context("colima", "unix://\(h.places.home)/.colima/default/docker.sock"); try d.context("cloud", "unix://\(h.places.home)/.docker/cloud/docker.sock")
+        if let chosen { try d.use(chosen) }
+        d.env = env.mapValues { $0.replacingOccurrences(of: "~", with: h.places.home) }
+        let got = d.docker.measure(Tally())
+        if let trouble { #expect(got == .failure(trouble) && d.log.isEmpty) }
+        else { #expect((try? got.get().bytes) == 5_000_000_000 && d.log == [FakeDocker.call("system df --format {{json .}}", at: "~/\(socket!)")]) }
+    }
+
+    @Test func dockerSizesAreReadAsDockerWritesThem() {
+        let all: [(String, UInt64?)] = [("0B", 0), ("512B", 512), ("1.5kB", 1500), ("12.34MB", 12_340_000), ("1.234GB", 1_234_000_000), ("2TB (40%)", 2_000_000_000_000), ("-1B", nil), ("1.2GiB", nil), ("much", nil), ("", nil)]
+        for (text, bytes) in all { #expect(Docker.bytes(text) == bytes, "\(text)") }
+        #expect(Docker.reclaimable(#"{"Type":"Images","Reclaimable":"9GB"}"#) == nil && Docker.reclaimable("Type Total") == nil)
+    }
+
+    /// The map is there whatever Docker does, and Docker's disk is another thing.
+    @MainActor @Test func theBuildCacheStandsBesideTheDockerDisk() async throws {
+        let h = try Home(), d = try FakeDocker(h), disk = "Library/Containers/com.docker.docker"
+        try h.file("\(disk)/Data/Docker.raw", 210_000_000)
+        func scanned(_ places: Places) async -> Model { let m = Model(places: places, remover: Remover(places: places), key: { "" }); await m.scan(); await m.learned(); return m }
+        /// Only the disk is on the map; it opens to look and says why there is no more.
+        func alone(_ places: Places, _ says: String) async {
+            let m = await scanned(places)
+            #expect(m.level.items.map(\.what) == ["Docker disk"] && m.level.settled, "\(says)")
+            await m.enter(m.level.items[0])
+            #expect(m.level.sealed == "Docker keeps everything on one disk, so its parts cannot be removed here. \(says)" && !m.canSweep)
+        }
+        var none = d.places
+        none.docker = Docker(programs: ["\(h.trash)/docker"], home: h.places.home) { [:] }
+        await alone(none, "The program docker was not found, so the build cache is not measured.")
+        d.env = ["DOCKER_HOST": "unix://\(h.places.home)/\(FakeDocker.own)"]
+        await alone(d.places, "Docker is not running, so the build cache is not measured.")
+        #expect(d.log.isEmpty)
+        try d.socket()
+        await alone(d.places, "Docker is not running, so the build cache is not measured.")
+        try d.says("some")
+        await alone(d.places, "Docker did not say how much its build cache takes.")
+        try d.says("0B")
+        await alone(d.places, "Its build cache has nothing to give back.")
+
+        try d.says("12.5GB")
+        let m = await scanned(d.places), cache = try #require(m.level.items.first)
+        #expect(m.level.items.map(\.what) == ["Docker's estimate", "Docker disk"] && cache.bytes == 12_500_000_000 && m.level.listed == [cache])
+        // It only opens: nothing on this map can remove it, and the agent cannot mark it.
+        m.choose([cache.id: true])
+        #expect(m.level.marked.isEmpty && h.remover.refuse(cache) != nil && Set(d.log) == [FakeDocker.df])
+        await m.enter(cache)
+        #expect(m.level.tool == .docker && m.level.items.map(\.bytes) == [12_500_000_000] && m.level.marked.isEmpty)
+    }
+
+    /// After the person's yes the connection is another one: nothing is pruned, here or there.
+    @MainActor @Test(arguments: ["context", "variable", "restart", "gone"]) func aChangedDockerConnectionStopsThePrune(_ how: String) async throws {
+        let h = try Home(), d = try FakeDocker(h)
+        try d.socket(); try d.says("12.5GB"); try d.says("0B", "after")
+        try d.context("here", "unix://\(h.places.home)/\(FakeDocker.own)"); try d.context("far", "ssh://build.example"); try d.use("here")
+        let m = Model(places: d.places, remover: Remover(places: d.places), key: { "" })
+        await m.scan(); await m.learned()
+        await m.enter(try #require(m.level.items.first))
+        m.toggle(m.level.items[0])
+        await m.sweep()
+        #expect(m.asksTool)
+        let before = d.log
+        switch how {
+        case "context": try d.use("far")
+        case "variable": d.env = ["DOCKER_HOST": "tcp://build.example:2375"]
+        case "restart": try d.socket()
+        default: try FileManager.default.removeItem(atPath: "\(h.places.home)/\(FakeDocker.own)")
+        }
+        await m.cleanByTool()
+        #expect(m.note == "The Docker connection has changed since the build cache was measured. Nothing was deleted.")
+        // The new socket of the same Docker is measured again and waits for a new mark; the others are not asked.
+        #expect(d.log == before + (how == "restart" ? [FakeDocker.df] : []) && !m.canSweep)
+        #expect((m.level.sealed == nil) == (how == "restart") && m.levels[0].items.count == (how == "restart" ? 1 : 0))
     }
 
     /// The real programs on a prepared home folder: AHTI_REAL_HOME. Everything they own there goes.

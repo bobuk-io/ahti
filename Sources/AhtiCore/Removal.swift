@@ -124,11 +124,18 @@ public struct Remover: Sendable {
     public func clean(_ orders: [String], in folder: String, by tool: Tool, program: String) async -> String? {
         guard !orders.isEmpty, orders.allSatisfy(tool.names) else { return L("Strange name") }
         let rel = places.rel(folder)
-        guard Tool.of(folder, rel: rel) == tool, tool == .systems || rel.map(Rules.mayRemove) == true else { return L("Ahti does not touch this folder") }
+        guard Tool.of(folder, rel: rel) == tool, [.systems, .docker].contains(tool) || rel.map(Rules.mayRemove) == true else { return L("Ahti does not touch this folder") }
         for arguments in tool.arguments(orders, folder: folder) {
+            // The last thing before the program starts.
+            if tool == .docker, let why = places.docker.map({ docker in orders.lazy.compactMap(docker.refuse).first }) ?? L("The program \(tool.name) was not found.") { return why }
             let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: tool.environment(places, program: program, folder: folder),
-                                                                workingDirectory: "/", timeLimit: 300))
+                                                                workingDirectory: "/", timeLimit: tool == .docker ? 1800 : 300))
             if case .exited(0) = end.end { continue }
+            // docker first complains about how it was started, and says at the end what went wrong.
+            if tool == .docker {
+                guard case .exited = end.end, let last = end.stderrText.split(whereSeparator: \.isNewline).last else { return L("\(tool.name) failed") }
+                return "\(tool.name): \(last.trimmingCharacters(in: .whitespaces))"
+            }
             let said = (end.stderrText + "\n" + end.stdoutText).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
             return said.isEmpty ? L("\(tool.name) failed") : "\(tool.name): \(said)"
         }

@@ -306,7 +306,7 @@ public enum Rules {
         if within(".ollama") { return L("Ollama models share parts. Delete them with ollama rm.") }
         if within("Library/pnpm") || within(".pnpm-store") { return L("pnpm packages share files. pnpm store prune removes what is not needed.") }
         if within(".npm/_cacache") { return L("The npm cache could not be read. npm cache clean --force cleans it.") }
-        if within("Library/Containers/com.docker.docker") { return L("Docker keeps everything on one disk. docker system prune frees the space.") }
+        if within("Library/Containers/com.docker.docker") { return L("Docker keeps everything on one disk, so its parts cannot be removed here.") }
         if within("Library/Developer/CoreSimulator/Devices") { return L("Simulators are removed in Xcode: Window, Devices and Simulators.") }
         if p.count >= 5, p[2] == "MobileSync" { return L("A backup works only as a whole.") }
         if p.contains(".git") { return L("A git history works only as a whole.") }
@@ -325,6 +325,9 @@ public enum Rules {
         if let dot = id.lastIndex(of: "."), id.split(separator: ".").count > 3 { id = String(id[..<dot]); out.append(id) }
         return out
     }
+
+    /// The folder with the disk that Docker keeps everything on.
+    public static func isDockerDisk(_ path: String) -> Bool { path.hasSuffix("/Library/Containers/com.docker.docker") }
 
     /// The folder in Containers or Group Containers that a path is or lies in.
     public static func container(_ path: String) -> String? {

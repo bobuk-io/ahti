@@ -87,6 +87,12 @@ private func summary(_ marked: [Item], listed: Int? = nil, losses: [Item.ID: [St
             #expect(text.hasPrefix("\(tool.name) does this, past the Trash. It cannot be undone. ") && s.alarm == .destructive)
             #expect(text.hasSuffix(try #require(s.risk).text) && !s.explanation.contains("empty the Trash"))
         }
+        // The question says the same once more.
+        #expect(tool.warning.hasPrefix("\(tool.name) does this, past the Trash. It cannot be undone"))
+        guard tool == .docker else { return }
+        let s = summary([thing("a")], tool: tool)
+        #expect(s.warning?.hasSuffix("It is deleted for good, and the next builds take longer.") == true && s.explanation.hasPrefix("Docker's estimate."))
+        #expect(tool.warning.hasSuffix("deleted for good, and the next builds take longer. Images, containers and volumes stay."))
     }
 
     @Test func theAlarmIsTheRoleOfTheKit() {
@@ -197,6 +203,34 @@ extension OnTheMainThread { @MainActor @Suite struct RemovalSummaryInTheModelTes
         #expect(!h.exists(".local/share/uv/tools/ruff") && m.swept.isEmpty && m.summary.isEmpty)
         await m.undo()
         #expect(!h.exists(".local/share/uv/tools/ruff"))
+
+        // The build cache of a made-up Docker: 12.5 GB, of which half a gigabyte turns out to be in use.
+        let d = try FakeDocker(try Home())
+        try d.socket(); try d.says("12.5GB")
+        d.env = ["DOCKER_HOST": "unix://\(d.home.places.home)/\(FakeDocker.own)"]
+        let c = Model(places: d.places, remover: Remover(places: d.places), key: { "" })
+        await c.scan(); await c.learned()
+        await c.enter(try #require(c.level.items.first))
+        #expect(c.level.tool == .docker && c.removal.role == .destructive && !c.canSweep)
+        c.toggle(try #require(c.level.items.first))
+        #expect(c.canSweep && c.summary.risk == .slower && c.summary.frees == 12_500_000_000)
+        await c.sweep()
+        #expect(c.asksTool && c.isIdle)
+        // No: nothing but measuring has happened, and the mark stays.
+        c.asksTool = false
+        #expect(d.log == [FakeDocker.df, FakeDocker.df] && c.summary.count == "Marked 1 of 1" && c.level.items.map(\.bytes) == [12_500_000_000])
+        // Docker refuses: its own words, and the estimate is as it was.
+        await c.cleanByTool()
+        #expect(c.note == "docker: Error response from daemon: busy." && c.level.items.map(\.bytes) == [12_500_000_000] && !c.canSweep)
+        func yes() async throws { c.toggle(try #require(c.level.items.first)); await c.sweep(); c.asksTool = false; await c.cleanByTool() }
+        try d.says("500MB", "after")
+        try await yes()
+        #expect(c.note == "Build cache deleted: about 12 GB came free on Docker's disk. Left: 500 MB." && c.level.items.map(\.bytes) == [500_000_000] && c.levels[0].items.map(\.bytes) == [500_000_000])
+        try d.says("0B", "after")
+        try await yes()
+        #expect(c.note == "Build cache deleted: about 500 MB came free on Docker's disk." && c.level.items.isEmpty && c.levels[0].items.isEmpty && c.swept.isEmpty && !c.canSweep)
+        let df = FakeDocker.df, prune = FakeDocker.prune, all: [String] = [df, df, prune, df, prune, df, prune, df]
+        #expect(d.log == all)
     }
 
     @Test func aStoppedMoveCountsWhatIsLeftAndComesBack() async throws {

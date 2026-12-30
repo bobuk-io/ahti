@@ -12,6 +12,8 @@ public struct RemovalSummary: Equatable, Sendable {
         /// `unchecked`: builds nobody has looked into yet.
         /// `leftover`: caches of apps that are no longer there to make them again.
         case own(Int), unknown(Int), leftover(Int), unchecked(Int), app(Int), regen
+        /// Build cache: it comes back, but the builds pay for it.
+        case slower
 
         public var text: String {
             switch self {
@@ -27,6 +29,7 @@ public struct RemovalSummary: Equatable, Sendable {
             case .unchecked(let n): L(n, "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move.")
             case .app(let n): L(n, "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.")
             case .regen: L("All of it comes back by itself: it downloads or builds again.")
+            case .slower: L("It is deleted for good, and the next builds take longer.")
             }
         }
     }
@@ -44,6 +47,8 @@ public struct RemovalSummary: Equatable, Sendable {
     public let risk: Risk?
     /// The program that deletes them, past the Trash.
     public let tool: String?
+    /// The numbers are Docker's, and so is the disk that gets the space.
+    private let isDocker: Bool
 
     /// `losses`: what git says would be lost, by thing. `leftovers`: what removed apps have left.
     public init(marked: [Item], listed: Int, frees: UInt64?, losses: [Item.ID: [String]] = [:], unchecked: Int = 0, leftovers: Set<Item.ID> = [], tool: Tool? = nil) {
@@ -51,9 +56,11 @@ public struct RemovalSummary: Equatable, Sendable {
         self.listed = listed
         self.frees = frees
         self.tool = tool?.name
+        isDocker = tool == .docker
         bytes = marked.reduce(0) { $0 + $1.bytes }
         isExact = marked.allSatisfy(\.tied)
-        risk = Self.strongest(marked, losses, unchecked, leftovers)
+        let worst = Self.strongest(marked, losses, unchecked, leftovers)
+        risk = worst == .regen && tool == .docker ? .slower : worst
     }
 
     private static func strongest(_ marked: [Item], _ losses: [Item.ID: [String]], _ unchecked: Int, _ leftovers: Set<Item.ID>) -> Risk? {
@@ -80,6 +87,7 @@ public struct RemovalSummary: Equatable, Sendable {
     /// When the space comes free, and why it is less than the things look.
     public var explanation: String {
         if isEmpty { return "" }
+        if isDocker { return L("Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks.") }
         guard let frees else { return L("Counting what comes free…") }
         let when = switch (isExact, tool == nil) {
         case (true, true): L("Comes free when you empty the Trash.")
@@ -101,7 +109,7 @@ public struct RemovalSummary: Equatable, Sendable {
     public var alarm: Alarm {
         guard let risk else { return .none }
         if tool != nil { return .destructive }
-        switch risk { case .git, .build, .own, .unknown, .leftover: return .warning; case .unchecked, .app, .regen: return .none }
+        switch risk { case .git, .build, .own, .unknown, .leftover: return .warning; case .unchecked, .app, .regen, .slower: return .none }
     }
 }
 

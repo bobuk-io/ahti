@@ -114,6 +114,10 @@
 "Deleted: %@. Freed %@." = "Deleted: %@. Freed %@.";
 "%@ did not remove: %@" = "%@ did not remove: %@";
 ", and %@ more." = ", and %@ more.";
+"What is left of the build cache could not be checked. Read the disk again." = "What is left of the build cache could not be checked. Read the disk again.";
+"docker did not make the build cache smaller." = "docker did not make the build cache smaller.";
+"Build cache deleted: %@ came free on Docker's disk." = "Build cache deleted: %@ came free on Docker's disk.";
+"Left: %@." = "Left: %@.";
 "Jev does not know these folders." = "Jev does not know these folders.";
 "Jev knows %@ of %@. They are not marked by themselves." = "Jev knows %@ of %@. They are not marked by themselves.";
 "Jev did not answer. Try again later." = "Jev did not answer. Try again later.";
@@ -252,6 +256,19 @@
 "%@ has it open, close it first" = "%@ has it open, close it first";
 "The agent wrote here less than an hour ago, the chat still goes on" = "The agent wrote here less than an hour ago, the chat still goes on";
 
+/* Docker.swift */
+"The program docker was not found, so the build cache is not measured." = "The program docker was not found, so the build cache is not measured.";
+"Docker is connected to another computer. Ahti cleans the build cache only on this Mac." = "Docker is connected to another computer. Ahti cleans the build cache only on this Mac.";
+"Ahti cannot tell that this Docker connection stays on this Mac, so it leaves the build cache alone." = "Ahti cannot tell that this Docker connection stays on this Mac, so it leaves the build cache alone.";
+"Docker is not running, so the build cache is not measured." = "Docker is not running, so the build cache is not measured.";
+"Docker did not say how much its build cache takes." = "Docker did not say how much its build cache takes.";
+"The Docker connection has changed since the build cache was measured. Nothing was deleted." = "The Docker connection has changed since the build cache was measured. Nothing was deleted.";
+"Docker build cache" = "Docker build cache";
+"Docker's estimate" = "Docker's estimate";
+"The next builds take longer, because they make it again." = "The next builds take longer, because they make it again.";
+"Its build cache has nothing to give back." = "Its build cache has nothing to give back.";
+"Its build cache can give back about %@." = "Its build cache can give back about %@.";
+
 /* Git.swift */
 "git does not keep this" = "git does not keep this";
 "not committed: " = "not committed: ";
@@ -345,8 +362,10 @@
 "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.";
 "All of it comes back by itself: it downloads or builds again." = "All of it comes back by itself: it downloads or builds again.";
+"It is deleted for good, and the next builds take longer." = "It is deleted for good, and the next builds take longer.";
 "Nothing marked" = "Nothing marked";
 "Marked %@ of %@" = "Marked %@ of %@";
+"Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks." = "Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks.";
 "Counting what comes free…" = "Counting what comes free…";
 "Comes free when you empty the Trash." = "Comes free when you empty the Trash.";
 "At most. Comes free when you empty the Trash." = "At most. Comes free when you empty the Trash.";
@@ -496,7 +515,7 @@
 "Ollama models share parts. Delete them with ollama rm." = "Ollama models share parts. Delete them with ollama rm.";
 "pnpm packages share files. pnpm store prune removes what is not needed." = "pnpm packages share files. pnpm store prune removes what is not needed.";
 "The npm cache could not be read. npm cache clean --force cleans it." = "The npm cache could not be read. npm cache clean --force cleans it.";
-"Docker keeps everything on one disk. docker system prune frees the space." = "Docker keeps everything on one disk. docker system prune frees the space.";
+"Docker keeps everything on one disk, so its parts cannot be removed here." = "Docker keeps everything on one disk, so its parts cannot be removed here.";
 "Simulators are removed in Xcode: Window, Devices and Simulators." = "Simulators are removed in Xcode: Window, Devices and Simulators.";
 "A backup works only as a whole." = "A backup works only as a whole.";
 "A git history works only as a whole." = "A git history works only as a whole.";
@@ -610,6 +629,7 @@
 "Delete Simulators…" = "Delete Simulators…";
 "Delete Systems…" = "Delete Systems…";
 "Delete from the Android SDK…" = "Delete from the Android SDK…";
+"Delete the Build Cache…" = "Delete the Build Cache…";
 "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?" = "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?";
 "Delete %@ uv tool?|Delete %@ uv tools?" = "Delete %@ uv tool?|Delete %@ uv tools?";
 "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?" = "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?";
@@ -618,6 +638,7 @@
 "Delete %@ simulator?|Delete %@ simulators?" = "Delete %@ simulator?|Delete %@ simulators?";
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Delete %@ simulator system?|Delete %@ simulator systems?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?";
+"Delete the Docker build cache?" = "Delete the Docker build cache?";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, but uv downloads the packages again. Ready environments usually stay as they are.";
 "%@, but uv tool install brings the programs back." = "%@, but uv tool install brings the programs back.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, but npm downloads the packages again. Projects stay as they are.";
@@ -626,6 +647,7 @@
 "%@. The apps and data inside are lost." = "%@. The apps and data inside are lost.";
 "%@, but Xcode downloads them again. Simulators with these systems stop working." = "%@, but Xcode downloads them again. Simulators with these systems stop working.";
 "%@, but Android Studio downloads everything again. Emulators on the deleted images stop working." = "%@, but Android Studio downloads everything again. Emulators on the deleted images stop working.";
+"%@. All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay." = "%@. All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay.";
 "uv tool install brings it back." = "uv tool install brings it back.";
 "Index and service files" = "Index and service files";
 "Ollama model" = "Ollama model";
@@ -656,6 +678,7 @@
 "Comes back" = "Comes back";
 "Personal" = "Personal";
 "Unclear" = "Unclear";
+"Last use unknown" = "Last use unknown";
 "Opened today" = "Opened today";
 "Not opened for %@" = "Not opened for %@";
 "Changed today" = "Changed today";
