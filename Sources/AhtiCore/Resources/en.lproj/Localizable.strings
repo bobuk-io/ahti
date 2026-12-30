@@ -5,6 +5,7 @@
 "Marked: %@, %@." = "Marked: %@, %@.";
 "Personal among them: %@." = "Personal among them: %@.";
 "Not everything is saved in git: %@." = "Not everything is saved in git: %@.";
+"Not only a build: %@." = "Not only a build: %@.";
 "Marks taken away: %@." = "Marks taken away: %@.";
 "Not marked: %@. You can open these, but not remove them as a whole." = "Not marked: %@. You can open these, but not remove them as a whole.";
 "In the list with the advice to remove, not marked: %@." = "In the list with the advice to remove, not marked: %@.";
@@ -47,6 +48,7 @@
 "Settings · ⌘," = "Settings · ⌘,";
 "Delete" = "Delete";
 "Cancel" = "Cancel";
+"Not everything marked can be made again" = "Not everything marked can be made again";
 "Not everything is saved in git" = "Not everything is saved in git";
 "Move to Trash Anyway" = "Move to Trash Anyway";
 "Unmark Them" = "Unmark Them";
@@ -280,14 +282,20 @@
 "all pushed" = "all pushed";
 ". The server confirms" = ". The server confirms";
 ". The server did not answer" = ". The server did not answer";
+"keys that no build makes again: %@%@" = "keys that no build makes again: %@%@";
+"%@ file belongs to the project itself, git keeps it|%@ files belong to the project itself, git keeps them" = "%@ file belongs to the project itself, git keeps it|%@ files belong to the project itself, git keeps them";
+"a part of it could not be read, there may be more in it" = "a part of it could not be read, there may be more in it";
+"the repository “%@” inside: %@" = "the repository “%@” inside: %@";
 "too many repositories inside, not all were checked" = "too many repositories inside, not all were checked";
+"Only a build" = "Only a build";
+"Not only a build: %@" = "Not only a build: %@";
 "Holds %@ repository|Holds %@ repositories" = "Holds %@ repository|Holds %@ repositories";
 " or more" = " or more";
 "everything is saved" = "everything is saved";
 "not everything is saved in %@%@" = "not everything is saved in %@%@";
 "git not found, it cannot be checked" = "git not found, it cannot be checked";
-"the main repository is gone, it cannot be checked" = "the main repository is gone, it cannot be checked";
 "git could not check this" = "git could not check this";
+"the main repository is gone, it cannot be checked" = "the main repository is gone, it cannot be checked";
 
 /* Inside.swift */
 "Folder" = "Folder";
@@ -328,8 +336,10 @@
 "%@ failed" = "%@ failed";
 
 /* RemovalSummary.swift */
+"Not everything marked can be made again: %@." = "Not everything marked can be made again: %@.";
 "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again.";
 "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first.";
+"%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.";
 "All of it comes back by itself: it downloads or builds again." = "All of it comes back by itself: it downloads or builds again.";
 "Nothing marked" = "Nothing marked";

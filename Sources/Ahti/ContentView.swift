@@ -39,7 +39,7 @@ struct ContentView: View {
             Button(L("Delete"), role: .destructive) { Task { await model.cleanByTool() } }
             Button(L("Cancel"), role: .cancel) {}
         } message: { Text(model.level.tool?.warning ?? "") }
-        .confirmationDialog(L("Not everything is saved in git"), isPresented: Binding(get: { model.warning != nil }, set: { if !$0 { model.warning = nil } })) {
+        .confirmationDialog(model.warning?.builds == true ? L("Not everything marked can be made again") : L("Not everything is saved in git"), isPresented: Binding(get: { model.warning != nil }, set: { if !$0 { model.warning = nil } })) {
             Button(L("Move to Trash Anyway"), role: .destructive) { Task { await model.sweep(sure: true) } }
             Button(L("Unmark Them")) { model.unmarkRisky() }
             Button(L("Cancel"), role: .cancel) {}

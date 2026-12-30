@@ -154,6 +154,25 @@ extension OnTheMainThread { @MainActor @Suite struct RemovalSummaryInTheModelTes
         #expect(!r.home.exists("p") && m.summary.isEmpty && !m.canSweep)
         await m.undo()
         #expect(r.home.exists("p/a.txt") && m.swept.isEmpty)
+
+        // A build nobody has looked into is not marked by the app, and a person's mark says so.
+        try r.home.file("p/target/x", 10)
+        var build = try r.home.item("p/target")
+        build.idle = 400; build.build = true
+        m.level.items = [build]
+        #expect(build.safe && !m.canSweep)
+        m.toggle(build)
+        #expect(m.summary.risk == .unchecked(1) && m.summary.alarm == .none && m.canSweep)
+        // What has come into it since the scan is found before the move.
+        try r.home.file("p/target/deploy/a-keypair.json", 1)
+        await m.sweep()
+        #expect(m.warning == .init(lines: ["“p/target”: keys that no build makes again: a-keypair.json"], ids: [build.id], builds: true) && m.swept.isEmpty)
+        #expect(m.summary.warning == "Not everything marked can be made again. “p/target”: keys that no build makes again: a-keypair.json.")
+        m.warning = nil
+        #expect(r.home.exists("p/target/x") && r.home.exists("p/target/deploy/a-keypair.json") && m.summary.count == "Marked 1 of 1" && m.canSweep)
+        try FileManager.default.removeItem(atPath: r.path("p/target/deploy"))
+        await m.sweep()
+        #expect(m.warning == nil && !r.home.exists("p/target") && r.home.exists("p/a.txt"))
     }
 
     @Test func aToolAsksFirstAndLeavesNothingToPutBack() async throws {

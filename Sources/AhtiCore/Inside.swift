@@ -42,6 +42,8 @@ public func look(inside item: Item, _ places: Places, progress: Tally, now: Date
         var it = Item(kid, path: path, rule: rule, now: now)
         it.name = name(kid.name, path)
         it.jev = item.jev && rule.care == item.care
+        // Whatever lies in a build is a part of it, with the same doubts.
+        it.build = item.build || rule.build
         found.append(it)
     }
     out.keep(found)

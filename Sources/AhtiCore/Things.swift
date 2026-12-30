@@ -38,6 +38,11 @@ public struct Item: Identifiable, Sendable, Equatable {
     public var shownIn: String?
     /// Cannot be removed as a whole, only opened.
     public var fixed = false
+    /// A build or the packages of a project. It lies among a person's files and may hold some of them, so
+    /// `Git.check` has to pass it before the app marks it.
+    public var build = false
+    /// What the walk met in it.
+    public var finds = Finds()
     /// One can look inside: a folder, or a package that a keeper knows.
     public var opens = false
     /// `path` is the thing itself and not the store that holds it.
@@ -53,6 +58,8 @@ public struct Item: Identifiable, Sendable, Equatable {
         self.init(name: Rules.title(path), path: path, what: r.what, symbol: r.symbol, after: r.after, care: r.care, bytes: b.bytes)
         share(b.ties)
         quiet = r.quiet
+        build = r.build
+        finds = b.finds
         idle = days(now, b.newest)
         newest = b.newest
         dev = b.dev

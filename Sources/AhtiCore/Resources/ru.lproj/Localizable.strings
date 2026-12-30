@@ -5,6 +5,7 @@
 "Marked: %@, %@." = "Отмечено: %@, %@.";
 "Personal among them: %@." = "Среди них личное: %@.";
 "Not everything is saved in git: %@." = "Не всё сохранено в git: %@.";
+"Not only a build: %@." = "Не только сборка: %@.";
 "Marks taken away: %@." = "Отметок снято: %@.";
 "Not marked: %@. You can open these, but not remove them as a whole." = "Не отмечено: %@. Это открывается, но целиком не убирается.";
 "In the list with the advice to remove, not marked: %@." = "В списке с советом убрать, без отметки: %@.";
@@ -47,6 +48,7 @@
 "Settings · ⌘," = "Настройки · ⌘,";
 "Delete" = "Удалить";
 "Cancel" = "Отменить";
+"Not everything marked can be made again" = "Не всё отмеченное можно создать заново";
 "Not everything is saved in git" = "Не всё сохранено в git";
 "Move to Trash Anyway" = "Всё равно убрать в Корзину";
 "Unmark Them" = "Снять с них отметки";
@@ -280,14 +282,20 @@
 "all pushed" = "всё отправлено";
 ". The server confirms" = ". Сервер подтвердил";
 ". The server did not answer" = ". Сервер не ответил";
+"keys that no build makes again: %@%@" = "ключи, которые сборка заново не создаст: %@%@";
+"%@ file belongs to the project itself, git keeps it|%@ files belong to the project itself, git keeps them" = "%@ файл относится к самому проекту и хранится в git|%@ файла относятся к самому проекту и хранятся в git|%@ файлов относятся к самому проекту и хранятся в git";
+"a part of it could not be read, there may be more in it" = "часть содержимого не удалось прочитать, внутри может быть что-то ещё";
+"the repository “%@” inside: %@" = "внутри репозиторий «%@»: %@";
 "too many repositories inside, not all were checked" = "репозиториев внутри слишком много, проверены не все";
+"Only a build" = "Только сборка";
+"Not only a build: %@" = "Не только сборка: %@";
 "Holds %@ repository|Holds %@ repositories" = "Внутри %@ репозиторий|Внутри %@ репозитория|Внутри %@ репозиториев";
 " or more" = " или больше";
 "everything is saved" = "всё сохранено";
 "not everything is saved in %@%@" = "не всё сохранено в %@%@";
 "git not found, it cannot be checked" = "git не найден, проверить нечем";
-"the main repository is gone, it cannot be checked" = "основной репозиторий пропал, проверить нечем";
 "git could not check this" = "git не смог это проверить";
+"the main repository is gone, it cannot be checked" = "основной репозиторий пропал, проверить нечем";
 
 /* Inside.swift */
 "Folder" = "Папка";
@@ -328,8 +336,10 @@
 "%@ failed" = "%@ не справился";
 
 /* RemovalSummary.swift */
+"Not everything marked can be made again: %@." = "Не всё отмеченное можно создать заново: %@.";
 "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again." = "Отмечена %@ личная вещь. Сама она не появится снова.|Отмечены %@ личные вещи. Сами они не появятся снова.|Отмечено %@ личных вещей. Сами они не появятся снова.";
 "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first." = "Отмечена %@ непонятная вещь. Сначала загляните внутрь.|Отмечены %@ непонятные вещи. Сначала загляните внутрь.|Отмечено %@ непонятных вещей. Сначала загляните внутрь.";
+"%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move." = "%@ сборка ещё не проверена. Проверка будет перед переносом.|%@ сборки ещё не проверены. Проверка будет перед переносом.|%@ сборок ещё не проверены. Проверка будет перед переносом.";
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Отмечена %@ программа. Её можно установить снова.|Отмечены %@ программы. Их можно установить снова.|Отмечено %@ программ. Их можно установить снова.";
 "All of it comes back by itself: it downloads or builds again." = "Всё это вернётся само: скачается или соберётся заново.";
 "Nothing marked" = "Ничего не отмечено";

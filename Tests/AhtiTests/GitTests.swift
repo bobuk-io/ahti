@@ -99,6 +99,82 @@ final class Repos {
         #expect(git.root(of: r.path("all/two/raw/b")) == r.path("all/two") && git.root(of: r.path("plain")) == nil)
     }
 
+    /// A build as the scan finds it, with what the walk met in it.
+    func build(_ r: Repos, _ rel: String) throws -> Item {
+        var it = try r.home.item(rel)
+        it.build = true; it.finds = Finds.read(it)
+        return it
+    }
+
+    @Test func aBuildPassesOnlyWhenNothingButABuildIsInIt() async throws {
+        let r = try Repos(), log = r.path("asked")
+        let counting = try r.home.dir.executable("bin/git", script: "#!/bin/sh\necho \"$1\" >> '\(log)'\nexec '\(try #require(Repos.program))' \"$@\"\n").path
+        let git = Git(places: Places(home: r.places.home, apps: r.places.apps, git: counting))
+        // One repository with five builds; the index knows one of them by another case.
+        for n in ["clean", "key", "kept", "nested", "both"] { try r.home.file("p/\(n)/target/debug/x", 10) }
+        try r.home.file("p/a.txt", 1); try Data("target\n".utf8).write(to: URL(fileURLWithPath: r.path("p/.gitignore")))
+        try r.git("p", "init", "-q", "-b", "main"); try r.git("p", "add", "-f", "kept/target/debug/x"); try r.commit("p")
+        try FileManager.default.moveItem(atPath: r.path("p/kept/target"), toPath: r.path("p/kept/TARGET"))
+        try r.home.file("p/key/target/deploy/app-keypair.json", 5)
+        try r.make("p/nested/target/tool"); try r.make("p/both/target/saved"); try r.push("p/both/target/saved")
+        let list = try ["clean", "key", "nested", "both"].map { try build(r, "p/\($0)/target") } + [try build(r, "p/kept/TARGET")]
+        let groups = await git.byRepository(list)
+        #expect(groups.count == 1 && groups[0].root == r.path("p"))
+        try? FileManager.default.removeItem(atPath: log)
+        let one = await git.check(list.filter(\.finds.repos.isEmpty), in: r.path("p"))
+        #expect(try String(contentsOfFile: log, encoding: .utf8) == "rev-parse\nls-files\n", "one repository is asked once for all of its builds")
+        #expect(one[list[0].id]?.risks() == [] && one[list[1].id]?.risks() == ["keys that no build makes again: app-keypair.json"])
+        #expect(one[list[4].id]?.text() == "Not only a build: 1 file belongs to the project itself, git keeps it")
+        let two = await git.check([list[2], list[3]], in: r.path("p"))
+        #expect(two[list[2].id]?.risks() == ["the repository “tool” inside: no remote, this is the only copy of the history"])
+        // A clone of which everything is elsewhere is no loss.
+        #expect(two[list[3].id]?.risks() == [])
+    }
+
+    @Test func onlyThePackageManagersOwnCopiesAreTakenAsDownloads() async throws {
+        let r = try Repos(), git = Git(places: r.places), base = "p/.build"
+        try r.make("dep"); try r.home.file("\(base)/debug/x", 1)
+        for n in ["repositories", "checkouts"] { try FileManager.default.createDirectory(atPath: r.path("\(base)/\(n)"), withIntermediateDirectories: true) }
+        try r.git("", "clone", "-q", "--mirror", "dep", "\(base)/repositories/dep-0123abcd")
+        try r.git("", "clone", "-q", "--shared", r.path("\(base)/repositories/dep-0123abcd"), "\(base)/checkouts/dep")
+        var it = try build(r, base)
+        #expect(it.finds.repos.count == 2 && it.finds.repos.allSatisfy(Git.isCopy))
+        #expect(await git.check([it], in: nil)[it.id]?.risks() == [])
+        // A key is a key, also in a package.
+        try r.home.file("\(base)/checkouts/dep/x-keypair.json", 1)
+        it = try build(r, base)
+        #expect(await git.check([it], in: nil)[it.id]?.risks() == ["keys that no build makes again: x-keypair.json"])
+        try FileManager.default.removeItem(atPath: r.path("\(base)/checkouts/dep/x-keypair.json"))
+        // Work in a copy, a clone made by hand beside it and one in it.
+        try r.home.file("\(base)/checkouts/dep/mine", 1); try r.commit("\(base)/checkouts/dep")
+        try r.make("\(base)/checkouts/hand"); try r.make("\(base)/checkouts/dep/in"); try r.make("\(base)/tool")
+        it = try build(r, base)
+        #expect(it.finds.repos.count == 5 && it.finds.repos.filter(Git.isCopy).count == 1)
+        let risks = try #require(await git.check([it], in: nil)[it.id]?.risks())
+        #expect(risks.count == 4 && risks[0].hasPrefix("the repository “dep” inside: not committed"), "\(risks)")
+    }
+
+    @Test func withoutAnAnswerFromGitABuildIsNotSafe() async throws {
+        let r = try Repos(), no = "git could not check this"
+        try r.make("p"); try r.home.file("p/target/x", 1); try r.home.file("free/target/x", 1); try r.home.file("p/broken/target/x", 1); try r.home.file("p/broken/.git/x", 1)
+        let inside = try build(r, "p/target"), outside = try build(r, "free/target"), broken = try build(r, "p/broken/target")
+        func risks(_ git: Git, _ it: Item) async -> [String]? {
+            let groups = await git.byRepository([it])
+            return await git.check([it], in: groups[0].root)[it.id]?.risks()
+        }
+        func fake(_ name: String, _ script: String) throws -> Git {
+            Git(places: Places(home: r.places.home, apps: r.places.apps, git: try r.home.dir.executable("bin/\(name)", script: "#!/bin/sh\n\(script)\n").path), limit: 0.5)
+        }
+        for git in [try fake("fails", "exit 128"), try fake("sleeps", "exec sleep 60"), try fake("half", "[ \"$1\" = rev-parse ] && pwd -P || exit 1")] {
+            #expect(await risks(git, inside) == [no])
+            #expect(await risks(git, outside) == [], "git has no say outside of repositories")
+        }
+        #expect(await risks(Git(places: r.home.places), inside) == ["git not found, it cannot be checked"])
+        #expect(await risks(Git(places: r.places), inside) == [])
+        // Git would answer for the repository above.
+        #expect(await risks(Git(places: r.places), broken) == [no])
+    }
+
     /// A repository from a stranger must not run anything by being looked at.
     @Test func nothingFromTheRepositoryIsStartedAndNothingInItIsChanged() async throws {
         let r = try Repos(), git = Git(places: r.places), p = r.path("p"), trap = r.path("trap"), run = r.path("run.sh")
@@ -109,6 +185,10 @@ final class Repos {
         for (k, v) in [("core.fsmonitor", run), ("filter.bad.clean", run), ("filter.bad.process", run), ("filter.bad.required", "true"), ("core.sshCommand", run), ("core.hooksPath", r.home.places.home), ("core.pager", run)] { try r.git("p", "config", k, v) }
         try Data("same length".utf8).write(to: URL(fileURLWithPath: p + "/a.txt"))
         let index = try Data(contentsOf: URL(fileURLWithPath: p + "/.git/index"))
+        try r.home.file("p/target/x", 1)
+        let it = try build(r, "p/target")
+        #expect(await git.check([it], in: p)[it.id]?.risks() == [])
+        try FileManager.default.removeItem(atPath: p + "/target")
         let s = await git.state(p)
         #expect(s.trouble == nil && s.changed == 1 && !FileManager.default.fileExists(atPath: trap))
         #expect(try Data(contentsOf: URL(fileURLWithPath: p + "/.git/index")) == index)

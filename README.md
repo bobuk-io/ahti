@@ -50,6 +50,10 @@ Double-click a folder and it opens into parts with names, not into files:
   What a program holds open, a conversation changed within the last hour and the version in use stay.
 - **Git**: beside a project or worktree Ahti says what would be lost: changes that are not committed, commits that
   were never pushed, stashes, `.env` files that git does not keep.
+- **Builds that are more than builds**: `target`, `.build`, `node_modules`, DerivedData and the like come back, but not
+  everything in them has to. Ahti looks for files that git keeps in such a folder, for repositories with work that is
+  nowhere else, and for program keys (`*-keypair.json`), and says what it has found. Copies of packages that SwiftPM and
+  Xcode clone for themselves count as downloads, unless someone has committed in them.
 - **Clones**: uv and other tools fill the disk with APFS clones that look full-sized but share their blocks.
   Ahti shows both numbers, the size and what the removal really frees.
 
@@ -88,8 +92,11 @@ itself, blue is a program, orange is personal, grey is unclear.
   removed by their own program (`simctl`, `sdkmanager`, uv, npm, Ollama); that has no way back, so Ahti asks first.
 - **It marks in advance only what comes back.** Caches and builds untouched for 7 days and programs with a known last
   launch. Personal and unclear things, models, simulators and toolchains are never marked, and inside a folder nothing is.
+  A build is marked only after a look at what is in it. When a part of it cannot be read, or it lies in a repository and
+  git gives no answer, it stays unmarked and Ahti says why.
 - Mail, messages, passwords, iCloud files, `.ssh`, `.config` and other private places are never listed.
-- Before a move every thing is checked again: same file, no links on the way, allowed place, and git once more.
+- Before a move every thing is checked again: same file, no links on the way, allowed place, and git and the insides of
+  builds once more. If something has come into it meanwhile, Ahti asks first, and nothing moves until you answer.
 - Steam, Final Cut and a running Android emulator must be closed first.
 - A folder that does not look as expected is shown as it is; for uv, npm, Ollama, simulators and the Android SDK it can
   then only be looked at.
@@ -140,7 +147,9 @@ in the table of `Agents.swift`. An agent or a tool you use is missing? Open an i
 folder, without personal names.
 
 The disk is read in two steps. The first walk asks only for names, sizes and dates, so the map comes quickly. Then, in the
-background, the app learns the last launches, the systems of the simulators and the clones inside the things on the map.
+background, the app learns the last launches, the systems of the simulators and the clones inside the things on the map,
+and whether the builds are only builds. The first walk has already noted repositories and keys on its way, so no folder is
+walked again for that, and git gets two short questions per repository, however many builds lie in it.
 Until all of it is known the app marks nothing by itself.
 
 `AHTI_HOME` and `AHTI_APPS` point the app at another tree. With them and `BOBUKKIT_PREVIEW_DIR=DIR`,

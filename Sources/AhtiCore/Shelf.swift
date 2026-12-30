@@ -197,7 +197,7 @@ struct Shelf: Sendable {
     // MARK: Projects
 
     /// Only to look: a project without one of its packages does not build.
-    static let nodeModules = Shelf(holds: { leaf($0) == "node_modules" }, depth: 2, rule: Rules.regen(L("npm package"), L("Installing the packages of the project brings it back."), "shippingbox")) { big, _ in
+    static let nodeModules = Shelf(holds: { leaf($0) == "node_modules" }, depth: 2, rule: Rules.build(L("npm package"), L("Installing the packages of the project brings it back."), "shippingbox")) { big, _ in
         // pnpm keeps the files in ".pnpm" as "@scope+name@1.0.0", and everything else is links.
         if let pnpm = big[".pnpm"] {
             return grouped(pnpm.kids.filter { $0.dir && $0.name != "node_modules" }.map { (".pnpm/\($0.name)", $0) }) { rel in
@@ -225,7 +225,7 @@ struct Shelf: Sendable {
 
     /// The parts of a build that a person can choose between. `rust` keeps a folder per profile, and
     /// one more level when it builds for another system.
-    static let rustTarget = Shelf(holds: { leaf($0) == "target" }, depth: 3, rule: Rules.regen(L("Rust build"), L("Builds again."), "hammer"), rest: L("Service files")) { big, _ in
+    static let rustTarget = Shelf(holds: { leaf($0) == "target" }, depth: 3, rule: Rules.build(L("Rust build"), L("Builds again."), "hammer"), rest: L("Service files")) { big, _ in
         guard big["CACHEDIR.TAG"] != nil || big[".rustc_info.json"] != nil else { return [] }
         func profiles(_ b: Big, _ rel: String, _ system: String) -> [Found] {
             b.kids.filter { $0.dir && $0["deps"] != nil }.flatMap { k -> [Found] in
@@ -234,7 +234,7 @@ struct Shelf: Sendable {
                 let quick = k.kids.filter { $0.name == "incremental" }, main = k.kids.filter { $0.name != "incremental" && !$0.name.hasPrefix(".cargo-") }
                 return [Found(title: name + system, parts: main.map { ("\(rel)\(k.name)/\($0.name)", $0) }),
                         Found(title: L("\(name)\(system), incremental"), parts: quick.map { ("\(rel)\(k.name)/\($0.name)", $0) },
-                              rule: Rules.regen(L("Rust incremental cache"), L("The next build takes longer."), "hammer"))]
+                              rule: Rules.build(L("Rust incremental cache"), L("The next build takes longer."), "hammer"))]
             }
         }
         let other = big.kids.filter { $0.dir && $0["deps"] == nil }
@@ -242,12 +242,12 @@ struct Shelf: Sendable {
             + other.filter { $0.name == "doc" || $0.name == "package" }.map { Found(title: $0.name == "doc" ? L("Documentation") : L("Packages for crates.io"), parts: [($0.name, $0)]) }
     }
 
-    static let swiftBuild = Shelf(holds: { leaf($0) == ".build" }, depth: 2, rule: Rules.regen(L("Swift build"), L("Builds again."), "hammer"), rest: L("Service files")) { big, _ in
+    static let swiftBuild = Shelf(holds: { leaf($0) == ".build" }, depth: 2, rule: Rules.build(L("Swift build"), L("Builds again."), "hammer"), rest: L("Service files")) { big, _ in
         let names = ["debug": L("Debug build"), "release": L("Release build")]
         let builds = big.kids.filter(\.dir).flatMap { k in k.kids.filter { $0.dir && names[$0.name] != nil }.map { b in
             Found(title: names[b.name]! + (k.name.contains("-apple-macosx") ? "" : L(" for \(k.name)")), parts: [("\(k.name)/\(b.name)", b)])
         } }
-        let again = Rules.regen(L("Package sources"), L("SwiftPM downloads them again."), "shippingbox")
+        let again = Rules.build(L("Package sources"), L("SwiftPM downloads them again."), "shippingbox")
         return builds + [Found(title: L("Package sources"), parts: ["checkouts", "repositories"].compactMap { n in big[n].map { (n, $0) } }, rule: again),
                          Found(title: L("Downloaded libraries"), parts: ["artifacts"].compactMap { n in big[n].map { (n, $0) } }, rule: again)]
     }
@@ -289,7 +289,7 @@ struct Shelf: Sendable {
         big.below(2).filter { $0.rel.hasSuffix(".xcarchive") }.map { Found(title: String(leaf($0.rel).dropLast(10)), parts: [$0]) }
     }
 
-    static let derived = Shelf(holds: { $0 == "Library/Developer/Xcode/DerivedData" }, depth: 1, rule: Rules.regen(L("Xcode build"), L("Xcode builds it again."), "hammer")) { big, _ in
+    static let derived = Shelf(holds: { $0 == "Library/Developer/Xcode/DerivedData" }, depth: 1, rule: Rules.build(L("Xcode build"), L("Xcode builds it again."), "hammer")) { big, _ in
         big.kids.filter(\.dir).map { Found(title: project($0.name), parts: [($0.name, $0)]) }
     }
     /// "Blog-aohkrqyrpgdjvadvirhdwlbhvyfj" is the project "Blog".
@@ -336,6 +336,8 @@ extension Shelf {
             var it = Item(name: f.title, path: "\(item.path)/\(main.rel)", what: r.what, symbol: r.symbol, after: r.after, care: r.care, bytes: f.parts.reduce(0) { $0 + $1.big.bytes })
             it.share(f.parts.reduce(into: Ties()) { $0.merge($1.big.ties) })
             it.quiet = r.quiet
+            it.build = item.build || r.build
+            it.finds = f.parts.reduce(into: Finds()) { $0.merge($1.big.finds) }
             it.newest = f.parts.map(\.big.newest).max() ?? 0
             it.idle = days(now, f.used ?? it.newest)
             it.by = f.used == nil ? .changed : .opened

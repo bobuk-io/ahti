@@ -22,6 +22,9 @@
   keeps the old colours.
 - Only `Remover` changes the disk. Everything goes to the Trash after a new check of the same file;
   only a `Tool` deletes, after the person's yes. A new rule never marks personal or unclear things.
+- A build (`Rule.build`) lies among a person's files. The app marks it only when `Git.check` has passed it
+  (`Level.cleared`), from what the walk noted (`Finds`), with no second walk; before the move it is read again. A part
+  that could not be read and a git that gives no answer are risks. New kinds of builds use `Rules.build`, never `regen`.
 - `Agent.all` lists the folders of AI agents and is an allow list: a part that is not in the table is
   hidden and `Rules.mayRemove` refuses it, so a new file of an agent is safe until someone has read
   what it is. Conversations and everything made in them are personal, never recreatable. Take paths

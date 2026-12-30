@@ -104,6 +104,37 @@ final class Home {
     }
 }
 
+@Suite struct FindsTests {
+    @Test func theWalkRemembersWhatNoBuildMakes() throws {
+        let h = try Home(), at = "\(h.places.home)/p/target"
+        try h.file("p/Cargo.toml", 1); try h.file("p/target/debug/deps/a/b/c/x")
+        try h.file("p/target/deploy/App-Keypair.json", 1); try h.file("p/target/deploy/keypair.json", 1)
+        try h.file("p/target/tool/.git/HEAD", 1); try h.file("p/target/tool/.git/objects/a", 1); try h.file("p/target/tool/.git/refs/a", 1)
+        try h.file("p/target/bare/HEAD", 1); try h.file("p/target/bare/objects/a", 1); try h.file("p/target/bare/refs/a", 1)
+        func target() throws -> Item {
+            let home = try #require(Walker(progress: Tally(), keep: .depth(2), ties: false).survey(h.places.home))
+            var p = Picking(root: h.places.home, now: 0)
+            p.pick(home)
+            return try #require(p.out.first { $0.path == at })
+        }
+        let it = try target()
+        #expect(it.build && Finds.read(it).repos.sorted() == it.finds.repos.sorted() && Finds.read(it).keys == it.finds.keys)
+        #expect(it.finds.keys == ["\(at)/deploy/App-Keypair.json"] && it.finds.repos.sorted() == ["\(at)/bare", "\(at)/tool"] && !it.finds.unread)
+        // A folder that stays closed may hold anything, however deep it lies.
+        chmod("\(at)/debug/deps/a/b/c", 0)
+        defer { chmod("\(at)/debug/deps/a/b/c", 0o755) }
+        #expect(try target().finds.unread)
+        // Its parts carry the same doubts.
+        let parts = try #require(look(inside: it, h.places, progress: Tally())).items
+        #expect(parts.allSatisfy(\.build) && parts.first { $0.name == "deploy" }?.finds.keys.count == 1)
+    }
+
+    @Test func onlyWhatStandsInAProjectIsABuild() {
+        for r in [Rules.home("p/target", dir: true, beside: .cargo), Rules.home("p/node_modules", dir: true), Rules.home("p/x", dir: true, inside: .venv), Rules.home("Library/Developer/Xcode/DerivedData/a", dir: true)] { #expect(r.build && r.care == .regen) }
+        for p in ["Library/Caches/a", ".cargo/registry", "p/target", "Library/Developer/Xcode/DerivedData"] { #expect(!Rules.home(p, dir: true).build) }
+    }
+}
+
 @Suite struct PickTests {
     func big(_ name: String, _ gb: Double, age: Int = 400, _ kids: [Big] = [], dir: Bool = true, marks: Marks = []) -> Big {
         let b = Big(name)

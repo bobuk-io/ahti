@@ -106,11 +106,12 @@ import SwiftUI
         }
         refused = no.prefix(20).map { "\($0.0.prefix(200)): \($0.1)" }.joined(separator: "\n")
         let drop = advice.values.filter { $0.drop && !$0.asked }.count
-        let unsaved = on.filter { !model.gitRisks($0).isEmpty }.map { Self.quote($0.name) }
+        let unsaved = model.unsaved(on)
         let notes = [
             on.isEmpty ? nil : L("Marked: \(on.count), \(Amount.size(on.reduce(0) { $0 + $1.bytes }))."),
             own.isEmpty ? nil : L("Personal among them: \(own.joined(separator: ", "))."),
-            unsaved.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.joined(separator: ", "))."),
+            unsaved.projects.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.projects.map(Self.quote).joined(separator: ", "))."),
+            unsaved.builds.isEmpty ? nil : L("Not only a build: \(unsaved.builds.map(Self.quote).joined(separator: ", "))."),
             off == 0 ? nil : L("Marks taken away: \(off)."),
             stuck == 0 ? nil : L("Not marked: \(stuck). You can open these, but not remove them as a whole."),
             drop == 0 ? nil : L("In the list with the advice to remove, not marked: \(drop)."),

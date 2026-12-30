@@ -16,6 +16,8 @@ public struct Rule: Sendable {
     public var symbol = "folder"
     /// Read without being written: macOS leaves no trace of use, so its age proves nothing.
     public var quiet = false
+    /// A tool made it inside a person's project: other things may lie in it too.
+    public var build = false
 }
 
 /// What stands in a folder; tells a Rust `target` from a folder that is only called so.
@@ -46,6 +48,12 @@ public enum Rules {
 
     static func regen(_ what: String, _ after: String, _ symbol: String, quiet: Bool = false) -> Rule {
         Rule(how: .unit, care: .regen, what: what, after: after, symbol: symbol, quiet: quiet)
+    }
+    /// What a tool builds or downloads into a project.
+    static func build(_ what: String, _ after: String, _ symbol: String = "hammer") -> Rule {
+        var r = regen(what, after, symbol)
+        r.build = true
+        return r
     }
     static func own(_ what: String, _ after: String, _ symbol: String) -> Rule {
         Rule(how: .unit, care: .own, what: what, after: after, symbol: symbol)
@@ -85,14 +93,14 @@ public enum Rules {
     }
 
     static func project(_ last: String, _ beside: Marks, _ inside: Marks) -> Rule? {
-        if last == "node_modules" { return regen(L("npm packages"), L("Installing the packages of the project brings it back."), "shippingbox") }
-        if last == "target", beside.contains(.cargo) { return regen(L("Rust build"), L("Builds again."), "hammer") }
-        if last == ".build", beside.contains(.swift) { return regen(L("Swift build"), L("Builds again."), "hammer") }
-        if inside.contains(.venv) { return regen(L("Python environment"), L("Made again from the project's list of packages."), "shippingbox") }
-        if [".next", ".nuxt", ".turbo", ".parcel-cache"].contains(last), beside.contains(.npm) { return regen(L("Website build"), L("Builds again."), "hammer") }
-        if last == "DerivedData" { return regen(L("Xcode build"), L("Xcode builds it again."), "hammer") }
-        if last == "CacheClip" { return regen(L("DaVinci Resolve cache"), L("Resolve makes it again."), "film") }
-        if ["__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox"].contains(last) { return regen(L("Python cache"), L("Made again when needed."), "folder") }
+        if last == "node_modules" { return build(L("npm packages"), L("Installing the packages of the project brings it back."), "shippingbox") }
+        if last == "target", beside.contains(.cargo) { return build(L("Rust build"), L("Builds again."), "hammer") }
+        if last == ".build", beside.contains(.swift) { return build(L("Swift build"), L("Builds again."), "hammer") }
+        if inside.contains(.venv) { return build(L("Python environment"), L("Made again from the project's list of packages."), "shippingbox") }
+        if [".next", ".nuxt", ".turbo", ".parcel-cache"].contains(last), beside.contains(.npm) { return build(L("Website build"), L("Builds again."), "hammer") }
+        if last == "DerivedData" { return build(L("Xcode build"), L("Xcode builds it again."), "hammer") }
+        if last == "CacheClip" { return build(L("DaVinci Resolve cache"), L("Resolve makes it again."), "film") }
+        if ["__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox"].contains(last) { return build(L("Python cache"), L("Made again when needed."), "folder") }
         return nil
     }
 
@@ -207,7 +215,7 @@ public enum Rules {
         if p[2] == "XCTestDevices" { return regen(L("Test simulators"), L("Xcode makes them when tests run."), "iphone") }
         if p[2] != "Xcode" { return unknown(L("Development data")) }
         if n == 3 { return opened }
-        if p[3] == "DerivedData" { return n == 4 ? opened : regen(L("Xcode build"), L("Xcode builds it again. The first build takes longer."), "hammer") }
+        if p[3] == "DerivedData" { return n == 4 ? opened : build(L("Xcode build"), L("Xcode builds it again. The first build takes longer."), "hammer") }
         if p[3] == "Archives" { return own(L("App Store builds"), L("Old crash reports can no longer be read."), "tray.full") }
         if p[3].hasSuffix("DeviceSupport") { return n == 4 ? opened : regen(L("Device symbols"), L("Xcode downloads them when the device is connected."), "iphone") }
         if p[3] == "UserData" {

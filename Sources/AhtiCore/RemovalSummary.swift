@@ -7,15 +7,22 @@ public struct RemovalSummary: Equatable, Sendable {
     public enum Risk: Equatable, Sendable {
         /// Git knows of work that is nowhere else: the names, and what is wrong with the first one.
         case git(names: [String], first: String)
-        case own(Int), unknown(Int), app(Int), regen
+        /// The same, with a build among them that holds more than a build.
+        case build(names: [String], first: String)
+        /// `unchecked`: builds nobody has looked into yet.
+        case own(Int), unknown(Int), unchecked(Int), app(Int), regen
 
         public var text: String {
             switch self {
             case .git(let names, let first) where names.count == 1: "\(L("Not everything is saved in git")). \(L("“\(names[0])”")): \(first)."
             case .git(let names, _):
                 L("Not everything is saved in git: \(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more") : "")).")
+            case .build(let names, let first) where names.count == 1: "\(L("Not everything marked can be made again")). \(L("“\(names[0])”")): \(first)."
+            case .build(let names, _):
+                L("Not everything marked can be made again: \(names.prefix(3).joined(separator: ", ") + (names.count > 3 ? L(" and \(names.count - 3) more") : "")).")
             case .own(let n): L(n, "%@ personal thing is marked. Nothing makes it again.|%@ personal things are marked. Nothing makes them again.")
             case .unknown(let n): L(n, "%@ unclear thing is marked. Look inside first.|%@ unclear things are marked. Look inside first.")
+            case .unchecked(let n): L(n, "%@ build is not looked into yet. That happens before the move.|%@ builds are not looked into yet. That happens before the move.")
             case .app(let n): L(n, "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.")
             case .regen: L("All of it comes back by itself: it downloads or builds again.")
             }
@@ -37,22 +44,26 @@ public struct RemovalSummary: Equatable, Sendable {
     public let tool: String?
 
     /// `losses`: what git says would be lost, by thing.
-    public init(marked: [Item], listed: Int, frees: UInt64?, losses: [Item.ID: [String]] = [:], tool: Tool? = nil) {
+    public init(marked: [Item], listed: Int, frees: UInt64?, losses: [Item.ID: [String]] = [:], unchecked: Int = 0, tool: Tool? = nil) {
         self.marked = marked.count
         self.listed = listed
         self.frees = frees
         self.tool = tool?.name
         bytes = marked.reduce(0) { $0 + $1.bytes }
         isExact = marked.allSatisfy(\.tied)
-        risk = Self.strongest(marked, losses)
+        risk = Self.strongest(marked, losses, unchecked)
     }
 
-    private static func strongest(_ marked: [Item], _ losses: [Item.ID: [String]]) -> Risk? {
+    private static func strongest(_ marked: [Item], _ losses: [Item.ID: [String]], _ unchecked: Int) -> Risk? {
         let unsaved = marked.filter { losses[$0.id]?.isEmpty == false }
-        if let first = unsaved.first { return .git(names: unsaved.map(\.name), first: losses[first.id, default: []].joined(separator: "; ")) }
+        if let first = unsaved.first {
+            let names = unsaved.map(\.name), what = losses[first.id, default: []].joined(separator: "; ")
+            return unsaved.contains(where: \.build) ? .build(names: names, first: what) : .git(names: names, first: what)
+        }
         func count(_ c: Care) -> Int { marked.count { $0.care == c } }
         if count(.own) > 0 { return .own(count(.own)) }
         if count(.unknown) > 0 { return .unknown(count(.unknown)) }
+        if unchecked > 0 { return .unchecked(unchecked) }
         if count(.app) > 0 { return .app(count(.app)) }
         return marked.isEmpty ? nil : .regen
     }
@@ -86,7 +97,7 @@ public struct RemovalSummary: Equatable, Sendable {
     public var alarm: Alarm {
         guard let risk else { return .none }
         if tool != nil { return .destructive }
-        switch risk { case .git, .own, .unknown: return .warning; case .app, .regen: return .none }
+        switch risk { case .git, .build, .own, .unknown: return .warning; case .unchecked, .app, .regen: return .none }
     }
 }
 

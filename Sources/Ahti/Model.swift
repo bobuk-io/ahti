@@ -27,9 +27,11 @@ struct Level {
     var pinned: Set<Item.ID> = []
     /// Everything about the things is known, so the app may propose what to remove.
     var settled = true
+    /// Builds that hold nothing but a build. The app marks no other one by itself.
+    var cleared: Set<Item.ID> = []
 
     /// Inside a folder nothing is marked in advance: the parts of a cache may need each other.
-    func isMarked(_ it: Item) -> Bool { !it.fixed && chosen[it.id] ?? (folder == nil && settled && it.safe) }
+    func isMarked(_ it: Item) -> Bool { !it.fixed && chosen[it.id] ?? (folder == nil && settled && it.safe && (!it.build || cleared.contains(it.id))) }
     /// The rule of the corner.
     func isInside(_ it: Item) -> Bool { it.bytes >= least && it.idle >= rest }
     func isListed(_ it: Item) -> Bool { isInside(it) || pinned.contains(it.id) }
@@ -82,9 +84,11 @@ struct Level {
     private(set) var asking = 0
     @ObservationIgnored private var asker: Task<Void, Never>?
     @ObservationIgnored private var asked: Set<Item.ID> = []
+    /// Builds that have been looked into, whatever came out.
+    private var checked: Set<Item.ID> = []
     /// What would be lost with the marked things; shown before anything moves.
     var warning: Warning?
-    struct Warning: Equatable { var lines: [String], ids: Set<Item.ID> }
+    struct Warning: Equatable { var lines: [String], ids: Set<Item.ID>, builds = false }
 
     let places: Places
     let git: Git
@@ -133,7 +137,8 @@ struct Level {
     var summary: RemovalSummary {
         let marked = level.marked, paths = marked.map(\.path)
         let losses = marked.compactMap { it in reports[it.id].map { (it.id, $0.risks(beside: paths)) } }
-        return RemovalSummary(marked: marked, listed: level.listed.count, frees: markedFrees, losses: Dictionary(losses) { a, _ in a }, tool: level.tool)
+        return RemovalSummary(marked: marked, listed: level.listed.count, frees: markedFrees, losses: Dictionary(losses) { a, _ in a },
+                              unchecked: marked.count { $0.build && !checked.contains($0.id) }, tool: level.tool)
     }
     var canSweep: Bool { isIdle && !level.marked.isEmpty }
 
@@ -153,7 +158,7 @@ struct Level {
         levels = [Level(items: found.map(mac.named).map(advised), least: old.least, rest: old.rest, scale: .fitting(found, whole: true), lens: old.lens, chosen: old.chosen, pinned: old.pinned, settled: false)]
         added = [:]
         for it in more { _ = place(it) }
-        (reports, homes, asked) = ([:], [:], [])
+        (reports, homes, asked, checked) = ([:], [:], [], [])
         selection = nil
         closed = count.closed
         free = places.free
@@ -162,7 +167,8 @@ struct Level {
     }
 
     /// Learns the slow things while the map is already in use: last launches, the systems of the
-    /// simulators, then clones. Only when all is known does the app mark anything by itself.
+    /// simulators, whether builds are only builds, and clones. Only when all is known does the app mark
+    /// anything by itself.
     private func learn() {
         guard !levels[0].settled else { return }
         learning = levels[0].items.count { !$0.tied }
@@ -181,6 +187,7 @@ struct Level {
     private func learnAll() async {
         let items = levels[0].items
         async let more: Void = addSystems()
+        async let builds: Void = checkBuilds()
         let dated = await offMain(.utility) {
             let now = Int(Date.now.timeIntervalSince1970)
             return items.map { var it = $0; it.askSpotlight(now: now); return it }
@@ -199,6 +206,7 @@ struct Level {
             change(it.id) { if let ties { $0.share(ties) } else { $0.tied = true } }
         }
         await more
+        await builds
         // Marks do not appear under the hand while something is being removed.
         while !Task.isCancelled, !isIdle { try? await Task.sleep(for: .milliseconds(50)) }
         if Task.isCancelled { return }
@@ -209,12 +217,62 @@ struct Level {
 
     // MARK: Git
 
+    /// How many repositories are asked at the same time.
+    private static let abreast = 4
+
+    /// Looks whether the builds on the maps are only builds: once for each, all builds of a repository
+    /// together, and gives way to every action.
+    private func checkBuilds() async {
+        while !Task.isCancelled {
+            let left = levels.flatMap(\.items).filter { $0.build && !checked.contains($0.id) }
+            if left.isEmpty { return }
+            var groups = await git.byRepository(left)[...]
+            while !groups.isEmpty, !Task.isCancelled {
+                guard mayProbe else { try? await Task.sleep(for: .milliseconds(50)); continue }
+                let got = await check(groups.prefix(Self.abreast))
+                groups = groups.dropFirst(Self.abreast)
+                // An answer that was cut off says nothing.
+                if Task.isCancelled { return }
+                // What was looked at before a move meanwhile is newer than this.
+                for it in left where !checked.contains(it.id) { if let report = got[it.id] { take(report, of: it.id) } }
+            }
+        }
+    }
+
+    private func check(_ groups: ArraySlice<(root: String?, builds: [Item])>) async -> [Item.ID: GitReport] {
+        let git = git
+        return await withTaskGroup(of: [Item.ID: GitReport].self) { all in
+            for g in groups { all.addTask { await git.check(g.builds, in: g.root) } }
+            var out: [Item.ID: GitReport] = [:]
+            for await got in all { out.merge(got) { a, _ in a } }
+            return out
+        }
+    }
+
+    private func take(_ report: GitReport, of id: Item.ID) {
+        checked.insert(id)
+        reports[id] = report.risks().isEmpty ? nil : keepServer(report, of: id)
+        if reports[id] == nil { levels[0].cleared.insert(id) }
+    }
+
+    /// Looks into builds as they are now, not as the scan saw them.
+    private func checkAgain(_ builds: [Item]) async {
+        let now = await offMain { builds.map { it in var it = it; it.finds = Finds.read(it); return it } }
+        var groups = await git.byRepository(now)[...]
+        while !groups.isEmpty {
+            let got = await check(groups.prefix(Self.abreast))
+            groups = groups.dropFirst(Self.abreast)
+            for it in now { if let report = got[it.id] { take(report, of: it.id) } }
+        }
+    }
+
     /// Asks git about everything on the maps that it has not been asked about, one by one, and gives way to every action.
     private func askGit() {
         let before = asker
         before?.cancel()
         asker = Task {
             await before?.value
+            await checkBuilds()
             var roots: [String: GitState] = [:]
             while !Task.isCancelled {
                 let left = levels.flatMap(\.items).filter { $0.folder && !asked.contains($0.id) }
@@ -243,19 +301,26 @@ struct Level {
     func gitText(_ it: Item) -> String? { reports[it.id]?.text(beside: beside(it)) }
     func gitRisks(_ it: Item) -> [String] { reports[it.id]?.risks(beside: beside(it)) ?? [] }
     private func beside(_ it: Item) -> [String] { going + [it.path] }
+    /// Names of the things that would take something with them; builds apart, for them it is not always git.
+    func unsaved(_ items: [Item]) -> (projects: [String], builds: [String]) {
+        let bad = items.filter { !gitRisks($0).isEmpty }
+        return (bad.filter { !$0.build }.map(\.name), bad.filter(\.build).map(\.name))
+    }
 
     /// Asks again, right before the move: what was saved a minute ago may have been changed since.
     private func lookAgain(_ items: [Item]) async -> Warning? {
-        let all = items.filter(git.matters)
+        let all = items.filter { $0.build || git.matters($0) }
         guard !all.isEmpty else { return nil }
         busy = .git
         defer { busy = nil }
         var out = Warning(lines: [], ids: [])
-        for it in all { reports[it.id] = keepServer(await git.report(it), of: it.id) }
+        for it in all where !it.build { reports[it.id] = keepServer(await git.report(it), of: it.id) }
+        await checkAgain(all.filter(\.build))
         let paths = items.map(\.path)
         for it in all {
             guard let risks = reports[it.id]?.risks(beside: paths), !risks.isEmpty else { continue }
             out.ids.insert(it.id)
+            if it.build { out.builds = true }
             out.lines.append("\(L("“\(it.name)”")): \(risks.joined(separator: "; "))")
         }
         return out.ids.isEmpty ? nil : out
@@ -501,7 +566,7 @@ struct Level {
     func add(_ list: [Advisor.Answer.Addition]) async {
         guard !list.isEmpty else { return }
         adding += list.count
-        var got: [Item] = [], missed: [String] = [], personal: [String] = [], unsaved: [String] = []
+        var got: [Item] = [], missed: [String] = [], personal: [String] = []
         for a in list {
             let places = places
             let it = await offMain { Named.thing(a.path, places, progress: Tally()) }
@@ -512,17 +577,20 @@ struct Level {
             var st = stat()
             guard let it, lstat(it.path, &st) == 0, st.st_ino == it.ino, place(it) else { missed.append((a.path as NSString).lastPathComponent); continue }
             take([it.id: a.advice])
-            reports[it.id] = await git.report(it)
-            asked.insert(it.id)
+            if it.build { await checkAgain([it]) } else {
+                reports[it.id] = await git.report(it)
+                asked.insert(it.id)
+            }
             choose(a.mark ? [it.id: true] : [:], list: [it.id])
             got.append(it)
             if a.mark, it.care == .own { personal.append(it.name) }
         }
-        unsaved = got.filter { !gitRisks($0).isEmpty }.map(\.name)
+        let (unsaved, mixed) = unsaved(got)
         askGit()
         let size = Amount.size(got.reduce(0) { $0 + $1.bytes })
         note = [got.isEmpty ? nil : L("Added to the list: \(got.count), \(size)."), personal.isEmpty ? nil : L("Personal among the marked: \(personal.joined(separator: ", "))."),
                 unsaved.isEmpty ? nil : L("Not everything is saved in git: \(unsaved.joined(separator: ", "))."),
+                mixed.isEmpty ? nil : L("Not only a build: \(mixed.joined(separator: ", "))."),
                 missed.isEmpty ? nil : L("Not added: \(missed.joined(separator: ", ")).")].compactMap { $0 }.joined(separator: " ")
     }
 
@@ -551,6 +619,8 @@ struct Level {
         level.items = (level.items + within).sorted { $0.bytes > $1.bytes }
         level.scale = .fitting(level.items, whole: true)
         if selection == it.id { selection = nil }
+        // Its parts may have been away while the others were looked into.
+        if level.settled { askGit() }
     }
 
     /// Listed things that the agent would let go and that are not marked yet. What the rules know as

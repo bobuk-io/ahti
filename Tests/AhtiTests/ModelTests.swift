@@ -68,27 +68,44 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         try FileManager.default.createDirectory(atPath: "\(h.places.home)/Library/Caches/twin", withIntermediateDirectories: true)
         try #require(clonefile(path("pair"), path("twin"), 0) == 0)
         for n in ["lone", "pair", "twin"] { try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: path(n)) }
-        let m = model(h)
-        m.level.least = 0
+        // Builds: one is only a build, one holds a key, one was used six days ago. Git waits until it is let go.
+        for (n, age) in [("clean", 7), ("key", 400), ("young", 6)] {
+            try h.file("p/\(n)/target/x", 210_000_000, age: age); try h.file("p/\(n)/Cargo.toml", 1, age: 400)
+        }
+        try h.file("p/key/target/deploy/a-keypair.json", 1, age: 400); try h.file("p/.git/HEAD", 1)
+        let go = "\(h.trash)/go"
+        let git = try h.dir.executable("bin/git", script: "#!/bin/sh\nwhile [ ! -e '\(go)' ]; do sleep 0.05; done\ncase \"$1\" in rev-parse) pwd -P;; ls-files) ;; *) exit 1;; esac\n").path
+        let m = Model(places: Places(home: h.places.home, apps: h.places.apps, git: git), remover: h.remover, key: { "" })
+        func build(_ n: String) throws -> Item { try #require(m.level.items.first { $0.path.hasSuffix("/\(n)/target") }) }
+        m.level.least = 0; m.level.rest = 0
         await m.scan()
-        #expect(m.isIdle && m.level.items.count == 3 && !m.level.settled && m.learning == 3)
+        #expect(m.isIdle && m.level.items.count == 6 && !m.level.settled && m.learning == 6)
         #expect(m.level.marked.isEmpty && m.level.items.allSatisfy { !$0.tied && $0.frees == $0.bytes })
         // A choice made before the app knows stays what it is.
         func it(_ n: String) throws -> Item { try #require(m.level.items.first { $0.path.hasSuffix("/" + n) }) }
         m.toggle(try it("twin"))
         #expect(m.level.isMarked(try it("twin")))
+        // All but git has answered: still nothing of its own.
+        while m.level.items.contains(where: { !$0.tied }) { try await Task.sleep(for: .milliseconds(5)) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!m.level.settled && m.level.marked.map(\.path) == [path("twin").replacing("/x", with: "")])
+        try h.file("../trash/go", 1)
         await m.learned()
+        let clean = try build("clean"), key = try build("key"), young = try build("young")
+        #expect(m.level.isMarked(clean) && !m.level.isMarked(key) && !m.level.isMarked(young))
+        #expect(m.gitText(clean) == nil && m.gitRisks(key) == ["keys that no build makes again: a-keypair.json"])
         #expect(m.level.settled && m.learning == nil && m.level.items.allSatisfy(\.tied))
         let lone = try it("lone"), pair = try it("pair"), twin = try it("twin")
         #expect(pair.frees == 0 && twin.frees == 0 && lone.frees == lone.bytes)
         #expect(m.level.isMarked(lone) && !m.level.isMarked(pair) && m.level.isMarked(twin))
         // The same after another reading; until all is known the app marks nothing of its own.
-        m.toggle(lone)
+        m.toggle(lone); m.toggle(clean); m.toggle(key)
         await m.scan()
-        #expect(m.level.marked.map(\.path) == [twin.path])
+        #expect(Set(m.level.marked.map(\.path)) == [twin.path, key.path])
+        m.toggle(key)
         // A removal in the middle of the learning says the truth and does not disturb it.
         await m.sweep()
-        #expect(m.level.items.count == 2 && m.note?.contains("frees almost nothing") == true, "\(m.note ?? "")")
+        #expect(m.level.items.count == 5 && m.note?.contains("frees almost nothing") == true, "\(m.note ?? "")")
         await m.learned()
         #expect(m.level.settled && m.level.marked.isEmpty && m.level.items.allSatisfy(\.tied))
     }

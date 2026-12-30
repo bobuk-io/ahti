@@ -100,21 +100,57 @@ public struct GitReport: Sendable, Equatable {
     public var states: [GitState]
     /// There were too many folders to look into all of them.
     public var cut = false
-    public init(states: [GitState], cut: Bool = false) { self.states = states; self.cut = cut }
+    /// Set when it is a build: then `states` are the repositories in it that no package manager made.
+    public var build: Build?
+    public init(states: [GitState], cut: Bool = false, build: Build? = nil) { self.states = states; self.cut = cut; self.build = build }
+
+    /// What in a build no tool makes again.
+    public struct Build: Sendable, Equatable {
+        /// Names of files with keys.
+        public var keys: [String] = []
+        /// Files that the repository around it keeps.
+        public var tracked = 0
+        /// A part of it could not be read.
+        public var unread = false
+        /// Why git says nothing about it, though it lies in a repository.
+        public var trouble: String?
+
+        var risks: [String] {
+            var out: [String] = []
+            if !keys.isEmpty { out.append(L("keys that no build makes again: \(keys.prefix(3).joined(separator: ", "))\(keys.count > 3 ? L(" and \(keys.count - 3) more") : "")")) }
+            if tracked > 0 { out.append(L(tracked, "%@ file belongs to the project itself, git keeps it|%@ files belong to the project itself, git keeps them")) }
+            if let trouble { out.append(trouble) }
+            if unread { out.append(L("a part of it could not be read, there may be more in it")) }
+            return out
+        }
+    }
 
     public func risks(beside: [String] = []) -> [String] {
         let bad = states.map { ($0, $0.risks(beside: beside)) }.filter { !$0.1.isEmpty }
-        var out = states.count == 1 ? bad.flatMap(\.1) : bad.map { "\($0.0.name): \($0.1.joined(separator: "; "))" }
+        var out = build.map { b in b.risks + bad.map { L("the repository “\($0.0.name)” inside: \($0.1.joined(separator: ", "))") } }
+            ?? (states.count == 1 ? bad.flatMap(\.1) : bad.map { "\($0.0.name): \($0.1.joined(separator: "; "))" })
         if cut { out.append(L("too many repositories inside, not all were checked")) }
         return out
     }
     public func text(beside: [String] = []) -> String {
+        if build != nil {
+            let risks = risks(beside: beside)
+            return risks.isEmpty ? L("Only a build") : L("Not only a build: \(risks.joined(separator: "; "))")
+        }
         if states.count == 1, !cut { return states[0].text(beside: beside) }
         let bad = states.filter { !$0.risks(beside: beside).isEmpty }
         let many = L(states.count, "Holds %@ repository|Holds %@ repositories")
         return "\(many)\(cut ? L(" or more") : ""): " + (bad.isEmpty ? L("everything is saved") : L("not everything is saved in \(bad.prefix(3).map(\.name).joined(separator: ", "))\(bad.count > 3 ? L(" and \(bad.count - 3) more") : "")"))
     }
-    var words: String { states.count == 1 ? states[0].words : "holds \(states.count) git repositories, with unsaved work: \(states.filter { !$0.risks().isEmpty }.count)" }
+    var words: String {
+        if let build {
+            let unsaved = states.filter { !$0.risks().isEmpty }.count
+            let bad = [build.keys.isEmpty ? nil : "files with keys: \(build.keys.count)", build.tracked > 0 ? "files kept by git: \(build.tracked)" : nil,
+                       unsaved > 0 ? "git repositories with unsaved work: \(unsaved)" : nil, build.trouble != nil || build.unread || cut ? "could not be fully checked" : nil].compactMap { $0 }
+            return bad.isEmpty ? "only a build" : "not only a build, " + bad.joined(separator: ", ")
+        }
+        return states.count == 1 ? states[0].words : "holds \(states.count) git repositories, with unsaved work: \(states.filter { !$0.risks().isEmpty }.count)"
+    }
 }
 
 /// Asks git and never changes anything. A repository may have come from anywhere, and its own settings
@@ -123,7 +159,9 @@ public struct GitReport: Sendable, Equatable {
 public struct Git: Sendable {
     let places: Places
     let program: String?
-    public init(places: Places) { self.places = places; program = places.git }
+    /// Seconds one question may take.
+    let limit: TimeInterval
+    public init(places: Places, limit: TimeInterval = 30) { self.places = places; program = places.git; self.limit = limit }
 
     // MARK: Where
 
@@ -139,8 +177,8 @@ public struct Git: Sendable {
         return nil
     }
 
-    /// Whether git has something to say before this one goes: builds and programs come back anyway.
-    public func matters(_ it: Item) -> Bool { it.folder && !it.fixed && it.order == nil && it.parts.isEmpty && (it.care == .own || it.care == .unknown) && places.rel(it.path) != nil }
+    /// Whether git has something to say before this one goes: caches and programs come back anyway, and a build has `check`.
+    public func matters(_ it: Item) -> Bool { it.folder && !it.build && !it.fixed && it.order == nil && it.parts.isEmpty && (it.care == .own || it.care == .unknown) && places.rel(it.path) != nil }
 
     static let deep = 4, most = 40, looks = 6000
     private static let skipped: Set<String> = [".git", "node_modules", "target", ".build", "DerivedData", "Pods", ".venv", "venv"]
@@ -165,6 +203,92 @@ public struct Git: Sendable {
             next = below.sorted()
         }
         return (out, false)
+    }
+
+    // MARK: Builds
+
+    /// Builds by the repository around them, so that one question answers for all of them; nil holds those that lie in none.
+    public func byRepository(_ builds: [Item]) async -> [(root: String?, builds: [Item])] {
+        Dictionary(grouping: builds, by: around).map { ($0.key, $0.value) }.sorted { $0.0 ?? "" < $1.0 ?? "" }
+    }
+
+    /// The repository a build lies in, the home folder too. A `.git` that is a link or cannot be seen counts: then git has to answer.
+    private func around(_ it: Item) -> String? {
+        var at = (it.path as NSString).deletingLastPathComponent
+        while at == places.home || places.rel(at) != nil {
+            var st = stat()
+            if lstat(at + "/.git", &st) == 0 || errno != ENOENT { return at }
+            at = (at as NSString).deletingLastPathComponent
+        }
+        return nil
+    }
+
+    /// Whether these builds, all of one repository or of none, are only builds. Goes by what the walk met in
+    /// them (`Item.finds`) and reads no folder again. A report without risks passes a build; no answer is a risk.
+    public func check(_ builds: [Item], in root: String?) async -> [Item.ID: GitReport] {
+        var out: [Item.ID: GitReport] = [:]
+        let kept: [Item.ID: Int]?
+        if let root { kept = await tracked(builds, in: root) } else { kept = [:] }
+        for it in builds {
+            var report = GitReport(states: [], build: .init(keys: it.finds.keys.map { ($0 as NSString).lastPathComponent }.sorted(), tracked: kept?[it.id] ?? 0, unread: it.finds.unread))
+            if kept == nil { report.build?.trouble = program == nil ? L("git not found, it cannot be checked") : L("git could not check this") }
+            for repo in it.finds.repos.sorted() where !Self.isCopy(repo) {
+                if report.states.count == Self.most { report.cut = true; break }
+                report.states.append(await state(repo))
+            }
+            out[it.id] = report
+        }
+        return out
+    }
+
+    /// How many files of each build git keeps. Nil when git did not answer for this very repository.
+    private func tracked(_ builds: [Item], in root: String) async -> [Item.ID: Int]? {
+        // A broken `.git` makes git answer for the repository above.
+        guard let top = await run(root, ["rev-parse", "--show-toplevel"]), Self.real(String(top.dropLast())) == Self.real(root) else { return nil }
+        // The disk does not tell "Target" from "target", and the index holds what was written there first.
+        var ids: [String: Item.ID] = [:], paths: [String] = []
+        for it in builds {
+            for path in it.parts.isEmpty ? [it.path] : it.parts.map(\.path) {
+                let rel = String(path.dropFirst(root.count + 1))
+                paths.append(":(icase,literal)" + rel)
+                ids[rel.lowercased()] = it.id
+            }
+        }
+        guard let files = await run(root, ["ls-files", "-z", "--cached", "--"] + paths) else { return nil }
+        var out: [Item.ID: Int] = [:]
+        for file in files.split(separator: "\0") {
+            var at = Substring(file.lowercased())
+            while true {
+                if let id = ids[String(at)] { out[id, default: 0] += 1; break }
+                // Whatever git names is in one of them.
+                guard let cut = at.lastIndex(of: "/") else { return nil }
+                at = at[..<cut]
+            }
+        }
+        return out
+    }
+
+    /// A package that SwiftPM or Xcode has cloned for itself: it lies where they put it and takes its history from
+    /// their mirror beside it. A clone someone made there by hand, and a copy with commits of its own, are not such.
+    static func isCopy(_ path: String) -> Bool {
+        let p = path.components(separatedBy: "/")
+        var st = stat()
+        for i in p.indices where (p[i] == ".build" || p[i] == "SourcePackages") && p.count > i + 2 {
+            let base = p[...i].joined(separator: "/"), top = "\(base)/\(p[i + 1])/\(p[i + 2])"
+            if p[i + 1] == "repositories" { return p.count == i + 3 && p[i + 2].firstMatch(of: /-[0-9a-f]{8}$/) != nil && lstat(top + "/.git", &st) != 0 }
+            guard p[i + 1] == "checkouts" else { continue }
+            let objects = top + "/.git/objects", files = FileManager.default
+            guard let from = try? String(contentsOfFile: objects + "/info/alternates", encoding: .utf8).split(separator: "\n"), !from.isEmpty,
+                  from.allSatisfy({ $0.firstMatch(of: /\/(\.build|SourcePackages)\/repositories\/[^\/]+-[0-9a-f]{8}\/objects$/) != nil }),
+                  let own = try? files.contentsOfDirectory(atPath: objects), Set(own).isSubset(of: ["info", "pack"]),
+                  ((try? files.contentsOfDirectory(atPath: objects + "/pack")) ?? []).isEmpty else { return false }
+            if p.count == i + 3 { return true }
+            // Its submodules keep their history in it.
+            guard let link = try? String(contentsOfFile: path + "/.git", encoding: .utf8), link.hasPrefix("gitdir: ") else { return false }
+            let to = link.dropFirst(8).trimmingCharacters(in: .whitespacesAndNewlines)
+            return ((to.hasPrefix("/") ? to : path + "/" + to) as NSString).standardizingPath.hasPrefix(top + "/.git/modules/")
+        }
+        return false
     }
 
     // MARK: Asking
@@ -267,7 +391,7 @@ public struct Git: Sendable {
         let set = [("core.fsmonitor", "false"), ("core.hooksPath", "/dev/null")] + off.map { ($0, $0.hasSuffix(".required") ? "false" : "") }
         env["GIT_CONFIG_COUNT"] = "\(set.count)"
         for (n, (key, value)) in set.enumerated() { env["GIT_CONFIG_KEY_\(n)"] = key; env["GIT_CONFIG_VALUE_\(n)"] = value }
-        let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: env, workingDirectory: root, timeLimit: 30, outputLimit: 16 << 20))
+        let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: env, workingDirectory: root, timeLimit: limit, outputLimit: 16 << 20))
         guard case .exited(let code) = end.end, fine.contains(code), !end.stdoutCut else { return nil }
         return end.stdoutText
     }

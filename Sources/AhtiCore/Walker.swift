@@ -18,12 +18,47 @@ public final class Big: @unchecked Sendable {
     public var marks: Marks = []
     public var dev: Int32 = 0
     public var ino: UInt64 = 0
+    /// Of everything below, whatever was worth keeping.
+    var finds = Finds()
     public var kids: [Big] = []
     init(_ name: String) { self.name = name }
     subscript(_ kid: String) -> Big? { kids.first { $0.name == kid } }
     /// Everything exactly `depth` folders below, with its path from here.
     func below(_ depth: Int, _ rel: String = "") -> [(rel: String, big: Big)] {
         kids.flatMap { k in let path = rel.isEmpty ? k.name : "\(rel)/\(k.name)"; return depth == 1 ? [(path, k)] : k.below(depth - 1, path) }
+    }
+}
+
+/// What a walk met on its way that no build makes: repositories, keys of programs, and places it could
+/// not look into. Names only, like everything a walk knows.
+public struct Finds: Sendable, Equatable {
+    /// Folders with a `.git`, and repositories without a working copy.
+    public var repos: [String] = []
+    public var keys: [String] = []
+    /// Something was not read, so there may be more.
+    public var unread = false
+    public init() {}
+
+    mutating func merge(_ other: Finds) {
+        if !other.repos.isEmpty { repos += other.repos }
+        if !other.keys.isEmpty { keys += other.keys }
+        if other.unread { unread = true }
+    }
+
+    /// "app-keypair.json": the key a program is published with. A build tool writes it once and never again the same.
+    static func isKey(_ name: String) -> Bool { name.utf8.last.map { $0 | 0x20 } == 0x6e && name.utf8.count >= 13 && name.lowercased().hasSuffix("-keypair.json") }
+
+    /// Looks again, right now. Blocks. What is no longer there holds nothing.
+    public static func read(_ it: Item) -> Finds {
+        var out = Finds()
+        for path in it.parts.isEmpty ? [it.path] : it.parts.map(\.path) {
+            var st = stat()
+            if lstat(path, &st) != 0 { if errno != ENOENT { out.unread = true } }
+            else if st.st_mode & S_IFMT == S_IFDIR {
+                if let big = Walker(progress: Tally(), keep: .depth(0), ties: false).survey(path) { out.merge(big.finds) } else { out.unread = true }
+            } else if isKey((path as NSString).lastPathComponent) { out.keys.append(path) }
+        }
+        return out
     }
 }
 
@@ -72,6 +107,7 @@ public struct Walker: Sendable {
         up.bytes += kid.bytes
         up.ties.merge(kid.ties)
         up.newest = max(up.newest, kid.newest)
+        up.finds.merge(kid.finds)
         if kept(kid.bytes, at: depth) { up.kids.append(kid) } else { kid.ties = Ties() }
     }
 
@@ -90,6 +126,8 @@ public struct Walker: Sendable {
         big.ino = st.st_ino
         var dirs: [String] = []
         var files = 0
+        // `HEAD`, `objects` and `refs` together are a repository of their own.
+        var history: UInt8 = 0
 
         var want = Entry.wanted(ties: ties, bulk: true)
         let extended = ties ? Entry.extended : 0
@@ -98,14 +136,22 @@ public struct Walker: Sendable {
             if n < 0 {
                 if errno == EINTR { continue }
                 if errno == EACCES || errno == EPERM { progress.addClosed() }
+                big.finds.unread = true
                 break
             }
             if n == 0 { break }
             var entry = UnsafeRawPointer(scratch.bytes.baseAddress!)
             for _ in 0..<n {
                 defer { entry += Int(entry.loadUnaligned(as: UInt32.self)) }
-                guard let e = Entry(entry) else { continue }
+                guard let e = Entry(entry) else { big.finds.unread = true; continue }
                 big.marks.formUnion(.of(e.name))
+                switch e.name {
+                case "": big.finds.unread = true
+                case "HEAD": history |= 1
+                case "objects": history |= 2
+                case "refs": history |= 4
+                default: break
+                }
                 if e.kind == 2 {
                     if !e.name.isEmpty { dirs.append(e.name) }
                     continue
@@ -119,6 +165,8 @@ public struct Walker: Sendable {
                 big.bytes += disk
                 tie(big)
                 big.newest = max(big.newest, newest)
+                let isKey = Finds.isKey(label)
+                if isKey { big.finds.keys.append("\(path)/\(label)") }
                 guard e.kind == 1, !label.isEmpty, kept(disk, at: depth) else { continue }
                 let kid = Big(label)
                 kid.bytes = disk
@@ -127,9 +175,11 @@ public struct Walker: Sendable {
                 kid.newest = newest
                 kid.dev = st.st_dev
                 kid.ino = e.ino
+                if isKey { kid.finds.keys = ["\(path)/\(label)"] }
                 big.kids.append(kid)
             }
         }
+        if big.marks.contains(.git) || history == 7 && name != ".git" && !path.contains("/.git/") { big.finds.repos.append(path) }
         progress.add(files: files, bytes: big.bytes)
         return (big, dirs)
     }
@@ -137,7 +187,7 @@ public struct Walker: Sendable {
     private func measure(_ path: String, _ name: String, dev: Int32, at depth: Int, _ scratch: Scratch) -> Big? {
         if progress.stopped { return nil }
         guard let (big, dirs) = list(path, name, dev: dev, at: depth, scratch) else { return nil }
-        for d in dirs { if let kid = measure("\(path)/\(d)", d, dev: dev, at: depth + 1, scratch) { add(kid, to: big, at: depth) } }
+        for d in dirs { if let kid = measure("\(path)/\(d)", d, dev: dev, at: depth + 1, scratch) { add(kid, to: big, at: depth) } else { big.finds.unread = true } }
         return big
     }
 
@@ -164,7 +214,7 @@ public struct Walker: Sendable {
                 let me = spots.count
                 spots.append(Spot(up: up, path: path, depth: depth, big: big))
                 todo += dirs.map { ("\(rel)/\($0)", $0, me, depth + 1) }
-            }
+            } else { spots[up].big!.finds.unread = true }
         }
         let work = jobs.map { (path: spots[$0].path, depth: spots[$0].depth) }
         let next = OSAllocatedUnfairLock(initialState: 0)
@@ -193,7 +243,8 @@ public struct Walker: Sendable {
         for (k, big) in done.withLock({ $0 }) { spots[jobs[k]].big = big }
         // A folder always stands after the one that holds it, so the sums fold from the end.
         for i in stride(from: spots.count - 1, to: 0, by: -1) {
-            if let big = spots[i].big { add(big, to: spots[spots[i].up].big!, at: spots[i].depth - 1) }
+            let up = spots[spots[i].up].big!
+            if let big = spots[i].big { add(big, to: up, at: spots[i].depth - 1) } else { up.finds.unread = true }
         }
         return first
     }
