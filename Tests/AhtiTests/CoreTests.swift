@@ -447,6 +447,73 @@ final class Home {
     }
 }
 
+extension RemovalTests {
+    /// A group of equal files in a folder of its own, found by the search.
+    func twins(_ h: Home, _ search: DuplicateSearch, _ names: [String] = ["a/1", "b/2"]) async throws -> [DuplicateFile] {
+        for n in names { try h.write(n, DuplicateTests.whole) }
+        return try #require(await search.run(least: 600_000)?.groups.first).files
+    }
+    func why(_ o: Remover.DuplicateOutcome) -> String? { if case .refused(let doubt) = o { doubt.why } else { nil } }
+
+    @Test func anEqualFileGoesOnlyAfterANewLookAtBoth() async throws {
+        let stays = "The copy that stays, “2”, did not pass the check. "
+        func at(_ h: Home, _ rel: String) -> String { "\(h.places.home)/\(rel)" }
+        // What happens between the search and the click, and what is said then. "a/1" is to go, "b/2" to stay.
+        let cases: [(String, (Home) throws -> Void)] = [
+            ("Changed since the search", { try $0.write("a/1", DuplicateTests.whole + Data([1])) }),
+            (stays + "Another file stands in its place", { try FileManager.default.removeItem(atPath: at($0, "b/2")); try $0.write("x", DuplicateTests.whole); rename(at($0, "x"), at($0, "b/2")) }),
+            (stays + "No longer there", { unlink(at($0, "b/2")) }),
+            (stays + "Cannot be read", { chmod(at($0, "b/2"), 0) }),
+            ("The path leads through a link", { rename(at($0, "a"), at($0, "real")); symlink(at($0, "real"), at($0, "a")) }),
+            ("Ahti does not touch this folder", { try $0.file("a/pyvenv.cfg", 1) }),
+            // The date and the size are the old ones: only the contents tell.
+            ("The contents are no longer the same", { h in
+                var st = stat(); try #require(stat(at(h, "a/1"), &st) == 0)
+                let f = try #require(FileHandle(forWritingAtPath: at(h, "a/1"))); try f.seek(toOffset: 300_000); f.write(Data([9, 9, 9, 9, 9, 9, 9, 9])); try f.close()
+                var times = [st.st_atimespec, st.st_mtimespec]; utimensat(AT_FDCWD, at(h, "a/1"), &times, 0)
+            }),
+        ]
+        for (said, change) in cases {
+            let h = try Home(), search = DuplicateSearch(places: h.places), two = try await twins(h, search)
+            try change(h)
+            #expect(why(await h.remover.sweep(two[0], keeping: [two[1]], by: search)) == said)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: h.trash).isEmpty, "\(said)")
+        }
+        // A file that is only in the cloud by now is not opened for the check either.
+        let h = try Home(), w = Watch(), two = try await twins(h, w.search(h.places)), opened = w.opened.count
+        w.away = ["b/2"]
+        #expect(why(await h.remover.sweep(two[0], keeping: [two[1]], by: w.search(h.places))) == stays + "Its contents are only in the cloud now" && w.opened.count == opened)
+        w.away = []
+        for kept in [[], [two[0]]] { #expect(why(await h.remover.sweep(two[0], keeping: kept, by: w.search(h.places))) == "No other copy would stay") }
+        // Untouched, it goes; and it never comes back over something new.
+        guard case .moved(let moved) = await h.remover.sweep(two[0], keeping: [two[1]], by: w.search(h.places)) else { Issue.record("it did not go"); return }
+        #expect(!h.exists("a/1") && h.exists("b/2") && w.policies == [1])
+        try h.write("a/1", Data("new".utf8))
+        #expect(h.remover.restore([moved]).refused.first?.why == "Its place is taken")
+        #expect(try Data(contentsOf: URL(fileURLWithPath: two[0].path)) == Data("new".utf8))
+        unlink(two[0].path)
+        #expect(h.remover.restore([moved]).back.count == 1)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: two[0].path)) == DuplicateTests.whole)
+    }
+
+    /// Each of them believes that the other file stays.
+    @Test func callsAtTheSameTimeLeaveOneCopy() async throws {
+        let h = try Home(), search = DuplicateSearch(places: h.places), all = try await twins(h, search, ["a/1", "b/2", "c/3"]), remover = h.remover
+        let got = await withTaskGroup(of: Bool.self) { group in
+            for (i, f) in (all + all).enumerated() { group.addTask { if case .moved = await remover.sweep(f, keeping: [all[(i + 1) % 3]], by: search) { true } else { false } } }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect((1...2).contains(got) && all.count { FileManager.default.fileExists(atPath: $0.path) } == 3 - got)
+        // One file with two names goes with both of them, and both come back.
+        let two = try Home(); try two.write("a/1", DuplicateTests.whole); try two.write("b/2", DuplicateTests.whole)
+        try FileManager.default.linkItem(atPath: "\(two.places.home)/a/1", toPath: "\(two.places.home)/a/name")
+        let again = DuplicateSearch(places: two.places), pair = try #require(await again.run(least: 1)?.groups.first).files
+        guard case .moved(let moved) = await two.remover.sweep(pair[0], keeping: [pair[1]], by: again) else { Issue.record("it did not go"); return }
+        #expect(!two.exists("a/1") && !two.exists("a/name") && moved.item.frees == moved.item.bytes)
+        #expect(two.remover.restore([moved]).back.count == 1 && two.exists("a/1") && two.exists("a/name"))
+    }
+}
+
 @Suite struct ScaleAndWordTests {
     @Test func theCornerReachesEveryEnd() {
         for s in [Scale.whole, Scale(low: 5e6, high: 9e9)] {
@@ -467,13 +534,19 @@ final class Home {
 }
 
 @Suite struct JevTests {
-    @Test func onlyNamesOfUnknownProgramFoldersAreSent() throws {
+    @Test func onlyNamesOfUnknownProgramFoldersAreSent() async throws {
         let h = try Home()
         try h.file(".foo/models/secret.txt"); try h.file("Documents/private/x")
         let foo = try h.item(".foo", care: .unknown)
         #expect(Jev.wanted(foo, h.places)); #expect(!Jev.wanted(try h.item(".foo"), h.places))
         #expect(!Jev.wanted(try h.item("Documents/private", care: .unknown), h.places))
         let sent = String(decoding: try Jev(key: "k", places: h.places).body([foo]), as: UTF8.self)
+        // What the search for equal files reads and finds out stays here.
+        let marker = "MARK-7f3a-contents", twin = try h.write(".foo/models/twin", Data((marker + String(repeating: "x", count: 70_000)).utf8)); try h.write("Documents/a/pair-one", Data(contentsOf: URL(fileURLWithPath: twin))); try h.write("Documents/b/pair-two", Data(contentsOf: URL(fileURLWithPath: twin)))
+        let groups = try #require(await DuplicateSearch(places: h.places).run(least: 1)).groups
+        #expect(groups.map(\.files.count) == [2])
+        let after = String(decoding: try Jev(key: "k", places: h.places).body([foo]), as: UTF8.self)
+        for secret in [marker, "xxxx", "pair-one", "pair-two", "70018", "sha", "equal", "duplicate"] { #expect(!after.lowercased().contains(secret.lowercased()), "\(secret)") }
         #expect(sent.contains("\"models\"") && sent.contains("\"home\"") && !sent.contains("secret") && !sent.contains(NSUserName() + "/") && !sent.contains("ahti-test"))
     }
 
@@ -545,6 +618,47 @@ final class Home {
         #expect(Item.frees([a]) == 0 && Item.frees([a, b]) == a.bytes)
     }
 
+    /// Equal files: what of their blocks nothing else holds, alone, in a group and across groups.
+    @Test func equalFilesGiveBackOnlyWhatNothingElseHolds() async throws {
+        let h = try Home(), fm = FileManager.default
+        func at(_ rel: String) -> String { "\(h.places.home)/\(rel)" }
+        func fill(_ set: String, _ seed: Int, _ size: Int, _ names: [String]) throws { for n in names { try h.write("\(set)/\(n)", Heap.bytes(seed, size)) } }
+        // Apart; a clone in the group; a clone outside of it; another name outside of it; one file with two names; a pair of such names alone.
+        try fill("apart", 1, 1_000_000, ["1", "2", "3"])
+        try fill("clones", 2, 1_100_000, ["1", "3"]); try clone(h, "clones/1", "clones/2")
+        try fill("held", 3, 1_200_000, ["1", "2"]); try clone(h, "held/1", "Library/Caches/keep"); try clone(h, "held/2", "Public/keep")
+        try fill("linked", 4, 1_300_000, ["1", "2"]); try fm.createDirectory(atPath: at("Public"), withIntermediateDirectories: true); try fm.linkItem(atPath: at("linked/1"), toPath: at("Public/name"))
+        try fill("names", 5, 1_400_000, ["1", "3"]); try fm.linkItem(atPath: at("names/1"), toPath: at("names/2"))
+        try fill("alone", 6, 1_500_000, ["1"]); try fm.linkItem(atPath: at("alone/1"), toPath: at("alone/2"))
+        let got = try #require(await DuplicateSearch(places: h.places).run(least: 1_000_000)).groups
+        func group(_ set: String) throws -> DuplicateGroup { try #require(got.first { $0.id.hasPrefix(at(set)) }) }
+        func file(_ rel: String) throws -> DuplicateFile { try #require(got.flatMap(\.files).first { $0.paths.contains(at(rel)) }) }
+        func disk(_ rel: String) throws -> UInt64 { var st = stat(); try #require(lstat(at(rel), &st) == 0); return UInt64(st.st_blocks) * 512 }
+        // Sorted by what is certain, and two names of one file are no pair.
+        #expect(got.map { ($0.id as NSString).deletingLastPathComponent.dropFirst(h.places.home.count + 1) } == ["apart", "names", "linked", "clones", "held"])
+        let apart = try disk("apart/1"), clones = try disk("clones/1"), linked = try disk("linked/2"), names = try disk("names/1")
+        #expect(try group("apart").potential == Reclaim(bytes: 2 * apart) && group("clones").potential == Reclaim(bytes: clones), "three files, but the blocks of two")
+        #expect(try group("held").potential == Reclaim() && group("linked").potential == Reclaim(bytes: linked) && group("names").potential == Reclaim(bytes: names))
+        #expect(try file("clones/1").reclaim.bytes == 0 && file("clones/3").reclaim.bytes == clones && file("linked/1").reclaim.bytes == 0 && file("linked/1").hasOtherNames)
+        #expect(try file("names/2").paths == [at("names/1"), at("names/2")] && file("names/1").reclaim.bytes == names && !file("names/1").hasOtherNames)
+        // Nothing is marked at first; two clones together count once, and groups add up.
+        var choice = DuplicateChoice(got)
+        #expect(choice.selected.isEmpty && DuplicateFile.reclaim(choice.selected) == Reclaim())
+        choice.toggle(at("clones/1"))
+        #expect(DuplicateFile.reclaim(choice.selected) == Reclaim())
+        choice.toggle(at("clones/2")); choice.toggle(at("apart/3"))
+        #expect(DuplicateFile.reclaim(choice.selected) == Reclaim(bytes: clones + apart))
+        // Unknown stays unknown, beside what is known too, and is not taken for the size.
+        var dark = try file("apart/1"); dark.ties = nil
+        #expect(dark.reclaim == Reclaim(unknown: 1) && dark.reclaim.text == "not known" && dark.item.frees == 0)
+        #expect(try DuplicateFile.reclaim([dark, file("apart/2")]) == Reclaim(bytes: apart, unknown: 1) && DuplicateGroup([dark, dark, file("apart/2")]).potential == Reclaim(bytes: apart, unknown: 1))
+        // The same numbers on another volume are another file.
+        var a = Ties(), b = Ties()
+        a.add(disk: 10, own: 0, cloneID: 5, clones: 2, ino: 1, links: 1, dev: 1); b.add(disk: 10, own: 0, cloneID: 5, clones: 2, ino: 2, links: 1, dev: 2)
+        a.merge(b)
+        #expect(a.free == 0)
+    }
+
     @Test func theFastWalkIsFollowedByTheTruthAboutClones() throws {
         let h = try Home()
         try h.file("cache/deep/lib", 1_000_000); try h.file("cache/own", 500_000); try h.file("lone", 300_000)
@@ -575,5 +689,207 @@ final class Home {
             #expect((2...6).contains(lines.count), "\(l)")
             #expect(zip(lines, lines.dropFirst()).allSatisfy { $1 - $0 > 0.1 })
         }
+    }
+}
+
+/// The same tree each time: many small files among which nothing is compared, and big ones of a few sizes.
+struct Heap {
+    var small = 200, folders = 20, sets = 3, size = 120_000
+    static let large = Heap(small: 60_000, folders: 3000, sets: 40, size: 12_000_000)
+    var words: String { "\(small) small files in \(folders) folders; \(sets) sets of \(size) bytes, each 3 equal files, 1 that differs at its start and 1 that differs only between the samples" }
+
+    static func bytes(_ seed: Int, _ count: Int) -> Data {
+        var x = UInt64(seed) &* 0x9E37_79B9_7F4A_7C15 | 1, out = [UInt64](repeating: 0, count: count / 8 + 1)
+        for i in out.indices { x ^= x << 13; x ^= x >> 7; x ^= x << 17; out[i] = x }
+        return out.withUnsafeBytes { Data(bytes: $0.baseAddress!, count: count) }
+    }
+    /// Leaves a tree that is there already as it is, so that two versions of the app read the same one.
+    func build(at home: String) throws {
+        guard !FileManager.default.fileExists(atPath: home + "/ready") else { return }
+        func write(_ rel: String, _ data: Data) throws {
+            let to = URL(fileURLWithPath: "\(home)/\(rel)")
+            try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: to)
+        }
+        for i in 0..<small { try write("work/a\(i % 50)/b\(i % folders)/f\(i)", Self.bytes(i, 100 + i % 5000)) }
+        for s in 0..<sets {
+            // Every set has a size of its own, so only its own files meet.
+            let whole = Self.bytes(1_000_000 + s, size + s * 8)
+            for (n, folder) in ["Movies", "Documents/copies", "work/old"].enumerated() { try write("\(folder)/set\(s)-\(n)", whole) }
+            var head = whole, middle = whole
+            head[10] ^= 1; middle[size / 3] ^= 1
+            try write("Movies/head\(s)", head); try write("Movies/middle\(s)", middle)
+        }
+        try write("ready", Data())
+    }
+}
+
+/// Watches how a search reaches the contents of files, and can get in its way.
+final class Watch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _opened: [String] = [], _reads: [(path: String, count: Int)] = [], _policies: Set<Int32> = []
+    var opened: [String] { lock.withLock { _opened } }
+    var reads: [(path: String, count: Int)] { lock.withLock { _reads } }
+    /// What the reading threads do with a file that is only in the cloud; 1 is "never download".
+    var policies: Set<Int32> { lock.withLock { _policies } }
+    /// Files that are to look as if they were only in the cloud.
+    var away: Set<String> = []
+    /// Called before each read with the path and the number of reads so far.
+    var before: (String, Int) -> Void = { _, _ in }
+    func bytes(_ end: String) -> Int { reads.filter { $0.path.hasSuffix(end) }.reduce(0) { $0 + $1.count } }
+
+    func search(_ places: Places) -> DuplicateSearch {
+        var s = DuplicateSearch(places: places)
+        let real = DuplicateSearch.Disk()
+        s.disk.isAway = { real.isAway($0, $1) || self.away.contains($0) }
+        s.disk.open = { path in
+            let policy = getiopolicy_np(3, 1)
+            self.lock.withLock { self._opened.append(path); self._policies.insert(policy) }
+            return real.open(path)
+        }
+        s.disk.read = { path, fd, to, count, at in
+            let n = self.lock.withLock { self._reads.append((path, count)); return self._reads.count }
+            self.before(path, n)
+            return real.read(path, fd, to, count, at)
+        }
+        return s
+    }
+}
+
+extension Home {
+    @discardableResult func write(_ rel: String, _ data: Data, age: Int = 0) throws -> String {
+        let path = try file(rel, 0)
+        try data.write(to: URL(fileURLWithPath: path))
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_800_000_000 - Double(age * day))], ofItemAtPath: path)
+        return path
+    }
+    /// The groups by the paths below the home folder.
+    func names(_ got: DuplicateResult?) -> [[String]]? { got?.groups.map { $0.files.map { String($0.path.dropFirst(places.home.count + 1)) } } }
+}
+
+@Suite struct DuplicateTests {
+    static let size = 600_000, whole = Heap.bytes(7, 600_000)
+    func changed(at i: Int, _ data: Data = whole) -> Data { var d = data; d[i] ^= 1; return d }
+
+    @Test func onlyWholeEqualContentsMakeAGroup() async throws {
+        let h = try Home(), w = Watch(), n = Self.size
+        try h.write("Movies/film.mov", Self.whole, age: 3); try h.write("Documents/old/other name.txt", Self.whole, age: 90)
+        try h.write("Movies/head", changed(at: 5)); try h.write("Movies/middle", changed(at: 200_000)); try h.write("longer", Self.whole + Data([1]))
+        try h.write("a.txt", Data("same".utf8)); try h.write("b.txt", Data("same".utf8)); try h.write("c.txt", Data("mase".utf8))
+        try h.write("none", Data()); try h.write("work/nothing", Data())
+        let p = DuplicateProgress(), got = await w.search(h.places).run(least: UInt64(n), progress: p)
+        #expect(h.names(got) == [["Documents/old/other name.txt", "Movies/film.mov"]], "far below the 200 MB of the map")
+        // What differs in a sample is not read further, what differs elsewhere only as far as that, and what is equal to its end.
+        let samples = 3 * DuplicateSearch.sample
+        #expect(w.bytes("head") == samples && w.bytes("middle") == samples + DuplicateSearch.chunk && w.bytes("film.mov") == samples + n && w.bytes("other name.txt") == samples + n)
+        #expect(w.bytes("longer") == 0 && w.reads.allSatisfy { $0.count <= DuplicateSearch.chunk } && p.count.read == UInt64(w.reads.reduce(0) { $0 + $1.count }))
+        #expect(w.reads.firstIndex { $0.count > DuplicateSearch.sample }! >= 12, "all samples come first")
+        #expect(p.count.files == 10 && p.count.skipped == [.small: 5])
+        // The limit itself counts, one byte more does not; zero takes empty files too.
+        #expect(h.names(await w.search(h.places).run(least: UInt64(n + 1))) == [])
+        #expect(h.names(await w.search(h.places).run(least: 4))?.count == 2)
+        #expect(Set(try #require(h.names(await w.search(h.places).run(least: 0)))) == [["Documents/old/other name.txt", "Movies/film.mov"], ["a.txt", "b.txt"], ["none", "work/nothing"]])
+        #expect(DuplicateSearch.usual == 10_000_000 && DuplicateSearch.room == 8 << 20)
+    }
+
+    /// More files than are open at one time.
+    @Test func manyFilesOfOneSizeAreComparedInTurns() async throws {
+        let h = try Home(), other = changed(at: 100_000)
+        for i in 0..<20 { try h.write("a/\(i + 10)", Self.whole) }
+        for i in 0..<9 { try h.write("b/\(i)", other) }
+        for i in 0..<4 { try h.write("c/\(i)", changed(at: 300_000 + i * 9)) }
+        #expect(Set(try #require(h.names(await Watch().search(h.places).run(least: 1)))) == [(0..<20).map { "a/\($0 + 10)" }, (0..<9).map { "b/\($0)" }])
+    }
+
+    @Test func prohibitedPlacesAreNeverRead() async throws {
+        let h = try Home(), w = Watch(), one = Data("the same text everywhere".utf8), fine = ["mine/x", "mine/target/x", "Documents/deep/er/x"]
+        let closed = ["p/node_modules/a/x", "p/deep/node_modules/x", "p/.build/x", "rust/in/target/debug/x", "site/.next/x", "py/env/lib/x", "Library/Caches/a/x", "Library/Application Support/Foo/x", "Library/x", "Library/Mail/x",
+                      ".cargo/registry/x", ".m2/repository/x", "go/pkg/mod/x", "go/bin/x", "miniconda3/pkgs/x", "p/.git/x", "bare/x", ".claude/projects/x", ".codex/x", ".ssh/x", ".config/x", "Public/x", "p/.hidden", "p/.venv/x",
+                      "Applications/A.app/Contents/x", "Applications/tool", "p/B.app/x", "Pictures/All.photoslibrary/originals/x", "p/Note.rtfd/x", "p/marked/in/x", "p/unseen/x", "mine/tagged/x", "vm/m.utm/x", "p/DerivedData/x"]
+        for f in fine + closed + ["mine/away", "mine/veiled"] { try h.write(f, one) }
+        for f in ["rust/in/Cargo.toml", "p/Package.swift", "site/package.json", "py/env/pyvenv.cfg", "bare/HEAD", "bare/objects/1", "bare/refs/1", "mine/tagged/CACHEDIR.TAG"] { try h.file(f, 1) }
+        func at(_ rel: String) -> String { "\(h.places.home)/\(rel)" }
+        // A folder that Finder was told to open as a document, a hidden one, a file that is hidden, and links.
+        var info = [UInt8](repeating: 0, count: 32); info[8] = 0x20
+        try #require(setxattr(at("p/marked"), "com.apple.FinderInfo", &info, 32, 0, 0) == 0)
+        for f in ["p/unseen", "mine/veiled"] { try #require(chflags(at(f), UInt32(UF_HIDDEN)) == 0) }
+        try FileManager.default.createSymbolicLink(atPath: at("mine/link"), withDestinationPath: at("mine/x")); try FileManager.default.createSymbolicLink(atPath: at("mine/way"), withDestinationPath: at("p/.git"))
+        w.away = ["mine/away"]
+        let p = DuplicateProgress(), got = await w.search(h.places).run(least: 2, progress: p)
+        #expect(h.names(got) == [fine.sorted()])
+        #expect(Set(w.opened) == Set(fine.map(at)), "nothing else is opened")
+        #expect(w.policies == [1], "no reading thread may download anything")
+        #expect(p.count.skipped[.cloud] == 1 && p.count.skipped[.link] == 2 && p.count.skipped[.package] == 5 && [.rebuilt, .program, .hidden].allSatisfy { p.count.skipped[$0] ?? 0 > 3 }, "\(p.count.skipped)")
+        // The same places are closed to the last check, each with its own look at the disk.
+        for f in closed + ["mine/away", "mine/veiled", "mine/link", "mine/way/x"] {
+            var st = stat(); _ = stat(at(f), &st)
+            #expect(w.search(h.places).refuse(DuplicateFile(paths: [at(f)], state: FileState(st))) != nil, "\(f)")
+        }
+        let first = try #require(got?.groups.first?.files.first)
+        #expect(w.opened.count == fine.count && w.search(h.places).refuse(first) == nil)
+    }
+
+    @Test func whatMovesUnderTheSearchIsLeftOut() async throws {
+        let h = try Home(), w = Watch(), names = ["grows", "back", "swapped", "goes", "closed", "fine"]
+        // Every pair has a size of its own.
+        for (i, n) in names.enumerated() { for c in ["1", "2"] { try h.write("\(n)/\(c)", Heap.bytes(i, 100_000 + i)) } }
+        func at(_ rel: String) -> String { "\(h.places.home)/\(rel)" }
+        // Hidden, so that the search itself does not meet it on the way.
+        try h.write(".other", Heap.bytes(9, 100_002)); chmod(at("closed/1"), 0)
+        let once = NSLock(); nonisolated(unsafe) var done: Set<String> = []
+        w.before = { path, _ in
+            guard path.hasSuffix("/1"), once.withLock({ done.insert(path).inserted }) else { return }
+            var st = stat(); stat(path, &st)
+            switch (path as NSString).deletingLastPathComponent.split(separator: "/").last {
+            case "grows": if let f = FileHandle(forWritingAtPath: path) { f.seekToEndOfFile(); f.write(Data([1])); try? f.close() }
+            // The same size and the old date again.
+            case "back":
+                if let f = FileHandle(forWritingAtPath: path) { f.write(Data([1, 2, 3])); try? f.close() }
+                var times = [st.st_atimespec, st.st_mtimespec]; utimensat(AT_FDCWD, path, &times, 0)
+            case "swapped": rename(at(".other"), path)
+            case "goes": unlink(path)
+            default: break
+            }
+        }
+        let p = DuplicateProgress()
+        #expect(h.names(await w.search(h.places).run(least: 100_000, progress: p)) == [["fine/1", "fine/2"]])
+        #expect(p.count.skipped == [.hidden: 1, .changed: 2, .replaced: 1, .vanished: 1, .unreadable: 1])
+    }
+
+    @Test func aStopEndsBetweenTwoPiecesAndTellsNothing() async throws {
+        let h = try Home(), w = Watch()
+        for f in ["a", "b", "c"] { try h.write(f, Self.whole + Self.whole + Self.whole) }
+        let search = w.search(h.places), task = Task.detached { await search.run(least: 1) }
+        w.before = { _, n in if n == 13 { task.cancel() } }
+        #expect(await task.value == nil)
+        // The piece on its way arrives, and nothing is read once the search has come back.
+        #expect(w.reads.count == 13)
+    }
+
+    /// `AHTI_BENCH_HOME=<an empty folder> swift test --filter DuplicateTests/measure` takes the big tree and keeps it.
+    @Test func measure() async throws {
+        let kept = ProcessInfo.processInfo.environment["AHTI_BENCH_HOME"], h = try Home(), heap = kept == nil ? Heap() : .large
+        let places = Places(home: kept ?? h.places.home, apps: h.places.apps)
+        try heap.build(at: places.home)
+        var times: [Double] = [], files = 0
+        for _ in 0..<(kept == nil ? 1 : 9) {
+            let p = Tally(), began = ContinuousClock.now
+            _ = scan(places, progress: p)
+            times.append((ContinuousClock.now - began) / .milliseconds(1)); files = p.count.files
+        }
+        let w = Watch(), p = DuplicateProgress(), least = UInt64(heap.size), began = ContinuousClock.now
+        let got = try #require(await w.search(places).run(least: least, progress: p)), took = ContinuousClock.now - began
+        #expect(got.groups.count == heap.sets && got.groups.allSatisfy { $0.files.count == 3 })
+        #expect(w.reads.allSatisfy { $0.count <= DuplicateSearch.chunk } && !w.opened.contains { $0.contains("/work/a") }, "small files are never opened")
+        guard kept != nil else { return }
+        // Stopped in the middle of the comparison.
+        let s = Watch(), q = DuplicateProgress(), search = s.search(places), task = Task.detached { await search.run(least: least, progress: q) }
+        while q.count.stage != .comparing || q.count.read < 200_000_000 { try await Task.sleep(for: .milliseconds(1)) }
+        let stop = ContinuousClock.now
+        task.cancel()
+        #expect(await task.value == nil)
+        let latency = ContinuousClock.now - stop
+        print("BENCH \(heap.words)\nBENCH ordinary scan of \(files) files, ms: \(times.map { Int($0) }), median \(Int(times.sorted()[times.count / 2]))")
+        print("BENCH duplicates: \(took), read \(p.count.read) bytes in \(w.reads.count) pieces, largest \(w.reads.map(\.count).max()!), room for contents \(DuplicateSearch.room), stopped after \(latency)")
     }
 }

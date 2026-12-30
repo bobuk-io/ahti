@@ -95,6 +95,44 @@ public struct Remover: Sendable {
         return (moved, refused)
     }
 
+    // MARK: Equal files
+
+    public enum DuplicateOutcome: Sendable {
+        case moved(Moved), refused(DuplicateSearch.Doubt)
+        /// The person stopped it before anything had moved.
+        case stopped
+    }
+
+    /// One at a time in the whole app, whoever asks: else two calls could each take the copy that the other one leaves.
+    private actor Line {
+        private var last: Task<Void, Never>?
+        func wait<T: Sendable>(_ work: @escaping @Sendable () async -> T) async -> T {
+            let before = last, mine = Task { await before?.value; return await work() }
+            last = Task { _ = await mine.value }
+            return await mine.value
+        }
+    }
+    private static let line = Line()
+
+    /// Moves one file after a new proof that it is equal to one of `kept` and that all of those are still there. What the
+    /// caller believes counts for nothing: without another file on the disk that has the same contents nothing moves.
+    ///
+    /// Between the last look and the move there is a moment in which another program can still write to either file: macOS
+    /// has no step that compares contents and moves a file in one. The file goes to the Trash as it is then, and comes back.
+    public func sweep(_ file: DuplicateFile, keeping kept: [DuplicateFile], by search: DuplicateSearch, progress: DuplicateProgress = DuplicateProgress()) async -> DuplicateOutcome {
+        await Self.line.wait {
+            if progress.stopped { return .stopped }
+            if let doubt = await search.prove(file, keeping: kept, progress: progress) { return doubt.isStop ? .stopped : .refused(doubt) }
+            return await offMain {
+                // As it shares its blocks now, not as it did at the time of the search.
+                var file = file
+                file.ties = search.ties(file)
+                let got = sweep([file.item])
+                return got.moved.first.map { .moved($0) } ?? .refused(.init(why: got.refused.first?.why ?? L("macOS did not allow it"), culprit: nil))
+            }
+        }
+    }
+
     /// Puts things back. Never writes over anything that has appeared in the old place.
     public func restore(_ list: [Moved]) -> (back: [Moved], refused: [Refused]) {
         var back: [Moved] = [], refused: [Refused] = []

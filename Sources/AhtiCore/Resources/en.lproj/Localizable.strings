@@ -26,6 +26,7 @@
 "Read the disk again · ⌘R" = "Read the disk again · ⌘R";
 "Settings" = "Settings";
 "What Grew" = "What Grew";
+"Duplicates" = "Duplicates";
 "Ahti · %@ free" = "Ahti · %@ free";
 "Hide List" = "Hide List";
 "Show List" = "Show List";
@@ -38,6 +39,7 @@
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
 "Whole Map" = "Whole Map";
+"Find Duplicates" = "Find Duplicates";
 "Read the Disk Again" = "Read the Disk Again";
 "Go" = "Go";
 "Into Folder" = "Into Folder";
@@ -54,6 +56,9 @@
 "Move to Trash Anyway" = "Move to Trash Anyway";
 "Unmark Them" = "Unmark Them";
 "And %@ more." = "And %@ more.";
+"to Trash" = "to Trash";
+"put back" = "put back";
+"to the map" = "to the map";
 "wheel" = "wheel";
 "zoom" = "zoom";
 "inside" = "inside";
@@ -90,6 +95,56 @@
 "The key is in the Keychain." = "The key is in the Keychain.";
 "Jev names unclear folders only when you ask. It gets the name of the folder, the name of the folder above it and up to twelve names inside. The contents of files, documents, downloads, photos and videos are not sent." = "Jev names unclear folders only when you ask. It gets the name of the folder, the name of the folder above it and up to twelve names inside. The contents of files, documents, downloads, photos and videos are not sent.";
 
+/* DuplicatesView.swift */
+"Files of at least" = "Files of at least";
+"Size in MB" = "Size in MB";
+"MB" = "MB";
+"Search Again" = "Search Again";
+"In All Groups" = "In All Groups";
+"Write a size in megabytes. 0 looks at every file, empty ones too." = "Write a size in megabytes. 0 looks at every file, empty ones too.";
+"Ahti reads whole files here to compare them, only on this Mac. Reading the disk for the map never opens them: it goes by names, sizes and dates." = "Ahti reads whole files here to compare them, only on this Mac. Reading the disk for the map never opens them: it goes by names, sizes and dates.";
+"No equal files" = "No equal files";
+"No two files of this size have the same contents in the places that were searched." = "No two files of this size have the same contents in the places that were searched.";
+"Files with the same contents" = "Files with the same contents";
+"Ahti looks in your own folders. Programs and their data, builds, caches, packages, hidden places and files kept by git stay out." = "Ahti looks in your own folders. Programs and their data, builds, caches, packages, hidden places and files kept by git stay out.";
+"%@ file looked at|%@ files looked at" = "%@ file looked at|%@ files looked at";
+"Read from files: %@" = "Read from files: %@";
+"Not compared: %@" = "Not compared: %@";
+"Put Back" = "Put Back";
+"Put back from the Trash, ⌘Z" = "Put back from the Trash, ⌘Z";
+"Nothing marked" = "Nothing marked";
+"Marked %@ of %@" = "Marked %@ of %@";
+"Frees: %@" = "Frees: %@";
+"An estimate of the blocks that come free once the Trash is empty. The free space of the disk may grow by less or later: clones, other names of a file and snapshots can hold the same blocks." = "An estimate of the blocks that come free once the Trash is empty. The free space of the disk may grow by less or later: clones, other names of a file and snapshots can hold the same blocks.";
+"Every file is compared again with one that stays, then it moves. ⌘⌫" = "Every file is compared again with one that stays, then it moves. ⌘⌫";
+"Checked %@ of %@" = "Checked %@ of %@";
+"Looking at names, sizes and dates" = "Looking at names, sizes and dates";
+"Asking git which files it keeps" = "Asking git which files it keeps";
+"Reading short samples" = "Reading short samples";
+"Comparing whole contents" = "Comparing whole contents";
+"Working out what comes free" = "Working out what comes free";
+"Keep the Oldest" = "Keep the Oldest";
+"Keep the Newest" = "Keep the Newest";
+"Keep Files in a Folder…" = "Keep Files in a Folder…";
+"Unmark All" = "Unmark All";
+"Keep" = "Keep";
+"Files in this folder and below it stay, the others of their groups are marked." = "Files in this folder and below it stay, the others of their groups are marked.";
+"%@ equal file|%@ equal files" = "%@ equal file|%@ equal files";
+"%@ each" = "%@ each";
+"Can free: %@" = "Can free: %@";
+"The most that comes free while one file stays." = "The most that comes free while one file stays.";
+"Choose" = "Choose";
+"“%@” to the Trash" = "“%@” to the Trash";
+"At least one file of a group stays." = "At least one file of a group stays.";
+"The disk does not say what this file shares with others." = "The disk does not say what this file shares with others.";
+"If only this one goes. Files that share blocks free them together." = "If only this one goes. Files that share blocks free them together.";
+"Not checked" = "Not checked";
+"To the Trash" = "To the Trash";
+"Stays" = "Stays";
+"Changed %@" = "Changed %@";
+"%@ name of one file|%@ names of one file, they go together" = "%@ name of one file|%@ names of one file, they go together";
+"has a name outside the search too" = "has a name outside the search too";
+
 /* MapView.swift */
 "Map: size against time without use. The same things are in the list." = "Map: size against time without use. The same things are in the list.";
 "×%@ · Whole Map" = "×%@ · Whole Map";
@@ -110,6 +165,10 @@
 "Not put back" = "Not put back";
 "Everything is back." = "Everything is back.";
 "Still in the Trash: %@." = "Still in the Trash: %@.";
+"Stopped. What was not compared to the end is not shown." = "Stopped. What was not compared to the end is not shown.";
+"No file of these groups lies in “%@”, so they stay as they were: %@." = "No file of these groups lies in “%@”, so they stay as they were: %@.";
+"%@ in the Trash. How much emptying it frees is not known." = "%@ in the Trash. How much emptying it frees is not known.";
+", and %@ more" = ", and %@ more";
 "The program %@ was not found." = "The program %@ was not found.";
 "What is left could not be checked. Read the disk again." = "What is left could not be checked. Read the disk again.";
 "Deleted: %@. Freed %@." = "Deleted: %@. Freed %@.";
@@ -124,7 +183,6 @@
 "Jev did not answer. Try again later." = "Jev did not answer. Try again later.";
 "Added to the list: %@, %@." = "Added to the list: %@, %@.";
 "Personal among the marked: %@." = "Personal among the marked: %@.";
-", and %@ more" = ", and %@ more";
 
 /* ScanHistoryView.swift */
 "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here.";
@@ -177,12 +235,11 @@
 
 /* ThingsList.swift */
 "In the list · %@" = "In the list · %@";
-"Put Back" = "Put Back";
-"Put back from the Trash, ⌘Z" = "Put back from the Trash, ⌘Z";
 "Sort Out with %@" = "Sort Out with %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Ask Jev about unclear folders: %@. Names are sent, not the contents.";
 "What has changed on the disk between two scans, ⌘G" = "What has changed on the disk between two scans, ⌘G";
+"Find files with the same contents, ⌘D. Nothing is read before you start it." = "Find files with the same contents, ⌘D. Nothing is read before you start it.";
 "Mark What Is Suggested: %@" = "Mark What Is Suggested: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Marks what the agent suggests to remove. Mark personal things yourself.";
 "Already back" = "Already back";
@@ -190,7 +247,6 @@
 "View only" = "View only";
 "Asking Jev…" = "Asking Jev…";
 "Checking git…" = "Checking git…";
-"to Trash" = "to Trash";
 "delete" = "delete";
 "%@ deletes it, past the Trash" = "%@ deletes it, past the Trash";
 "%@ of %@" = "%@ of %@";
@@ -320,6 +376,35 @@
 "Its build cache has nothing to give back." = "Its build cache has nothing to give back.";
 "Its build cache can give back about %@." = "Its build cache can give back about %@.";
 
+/* Duplicates.swift */
+"%@ file is smaller than the limit|%@ files are smaller than the limit" = "%@ file is smaller than the limit|%@ files are smaller than the limit";
+"%@ private or hidden place|%@ private or hidden places" = "%@ private or hidden place|%@ private or hidden places";
+"%@ build, cache or folder of packages|%@ builds, caches and folders of packages" = "%@ build, cache or folder of packages|%@ builds, caches and folders of packages";
+"%@ place with programs or their data|%@ places with programs or their data" = "%@ place with programs or their data|%@ places with programs or their data";
+"%@ folder that opens as one document|%@ folders that open as one document" = "%@ folder that opens as one document|%@ folders that open as one document";
+"%@ link, never followed|%@ links, never followed" = "%@ link, never followed|%@ links, never followed";
+"%@ folder on another disk|%@ folders on another disk" = "%@ folder on another disk|%@ folders on another disk";
+"%@ item is only in the cloud and was not downloaded|%@ items are only in the cloud and were not downloaded" = "%@ item is only in the cloud and was not downloaded|%@ items are only in the cloud and were not downloaded";
+"%@ file is kept by git|%@ files are kept by git" = "%@ file is kept by git|%@ files are kept by git";
+"%@ file lies in a repository that git could not check|%@ files lie in repositories that git could not check" = "%@ file lies in a repository that git could not check|%@ files lie in repositories that git could not check";
+"%@ file changed meanwhile|%@ files changed meanwhile" = "%@ file changed meanwhile|%@ files changed meanwhile";
+"%@ file was replaced by another one meanwhile|%@ files were replaced by others meanwhile" = "%@ file was replaced by another one meanwhile|%@ files were replaced by others meanwhile";
+"%@ file or folder disappeared meanwhile|%@ files and folders disappeared meanwhile" = "%@ file or folder disappeared meanwhile|%@ files and folders disappeared meanwhile";
+"%@ file or folder could not be read|%@ files and folders could not be read" = "%@ file or folder could not be read|%@ files and folders could not be read";
+"Ahti does not touch this folder" = "Ahti does not touch this folder";
+"The path leads through a link" = "The path leads through a link";
+"Its contents are only in the cloud now" = "Its contents are only in the cloud now";
+"git keeps this file" = "git keeps this file";
+"git could not check this" = "git could not check this";
+"Changed since the search" = "Changed since the search";
+"Another file stands in its place" = "Another file stands in its place";
+"not known" = "not known";
+"File" = "File";
+"An equal file stays." = "An equal file stays.";
+"No other copy would stay" = "No other copy would stay";
+"The copy that stays, “%@”, did not pass the check" = "The copy that stays, “%@”, did not pass the check";
+"The contents are no longer the same" = "The contents are no longer the same";
+
 /* Git.swift */
 "git does not keep this" = "git does not keep this";
 "not committed: " = "not committed: ";
@@ -364,12 +449,10 @@
 "everything is saved" = "everything is saved";
 "not everything is saved in %@%@" = "not everything is saved in %@%@";
 "git not found, it cannot be checked" = "git not found, it cannot be checked";
-"git could not check this" = "git could not check this";
 "the main repository is gone, it cannot be checked" = "the main repository is gone, it cannot be checked";
 
 /* Inside.swift */
 "Folder" = "Folder";
-"File" = "File";
 "Downloaded packages" = "Downloaded packages";
 "npx programs" = "npx programs";
 "npm logs" = "npm logs";
@@ -386,10 +469,8 @@
 
 /* Named.swift */
 "Unclear path" = "Unclear path";
-"Ahti does not touch this folder" = "Ahti does not touch this folder";
 "Not found" = "Not found";
 "This is a link" = "This is a link";
-"The path leads through a link" = "The path leads through a link";
 "The files are lost if there are no other copies." = "The files are lost if there are no other copies.";
 
 /* Removal.swift */
@@ -413,8 +494,6 @@
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again.";
 "All of it comes back by itself: it downloads or builds again." = "All of it comes back by itself: it downloads or builds again.";
 "It is deleted for good, and the next builds take longer." = "It is deleted for good, and the next builds take longer.";
-"Nothing marked" = "Nothing marked";
-"Marked %@ of %@" = "Marked %@ of %@";
 "Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks." = "Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks.";
 "Counting what comes free…" = "Counting what comes free…";
 "Comes free when you empty the Trash." = "Comes free when you empty the Trash.";

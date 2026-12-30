@@ -196,8 +196,8 @@ public struct Walker: Sendable {
                     if !e.name.isEmpty { dirs.append(e.name) }
                     continue
                 }
-                let own = ties ? e.own(in: fd) : e.disk
-                func tie(_ b: Big) { b.ties.add(disk: e.disk, own: own, cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links) }
+                let own = ties ? e.own(in: fd) ?? 0 : e.disk
+                func tie(_ b: Big) { b.ties.add(disk: e.disk, own: own, cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links, dev: st.st_dev) }
                 let disk = e.links > 1 && !progress.firstName(of: e.ino) ? 0 : e.disk
                 let label = e.name
                 files += 1
@@ -299,23 +299,39 @@ public struct Walker: Sendable {
         var st = stat()
         guard lstat(path, &st) == 0 else { return nil }
         if st.st_mode & S_IFMT == S_IFDIR { return Walker(progress: progress, keep: .depth(0)).survey(path)?.ties }
-        keepCloudFilesAway()
-        let scratch = Scratch()
-        var want = Entry.wanted(ties: true, bulk: false)
-        guard getattrlistat(AT_FDCWD, path, &want, scratch.bytes.baseAddress!, scratch.bytes.count, UInt(Entry.extended | 1)) == 0, let e = Entry(UnsafeRawPointer(scratch.bytes.baseAddress!)) else { return nil }
+        guard let e = entry(path) else { return nil }
         var out = Ties()
-        out.add(disk: e.disk, own: e.own(in: AT_FDCWD, path), cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links)
+        out.add(disk: e.disk, own: e.own(in: AT_FDCWD, path) ?? 0, cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links, dev: st.st_dev)
         return out
     }
 
-    /// Listing a folder that lives only in iCloud must not download it. For this thread only.
-    private static func keepCloudFilesAway() { _ = setiopolicy_np(3, 1, 1) }
+    /// The same for one name of a file, but nil as soon as the volume leaves anything unsaid: nothing is taken for zero
+    /// or for the size of the file.
+    static func exactTies(of path: String, _ file: FileState) -> Ties? {
+        guard let e = entry(path), e.complete, e.ino == file.ino, let own = e.own(in: AT_FDCWD, path) else { return nil }
+        var out = Ties()
+        out.add(disk: e.disk, own: own, cloneID: e.cloneID, clones: e.clones, ino: e.ino, links: e.links, dev: file.dev)
+        return out
+    }
+
+    private static func entry(_ path: String) -> Entry? {
+        keepCloudFilesAway()
+        let scratch = Scratch()
+        var want = Entry.wanted(ties: true, bulk: false)
+        guard getattrlistat(AT_FDCWD, path, &want, scratch.bytes.baseAddress!, scratch.bytes.count, UInt(Entry.extended | 1)) == 0 else { return nil }
+        return Entry(UnsafeRawPointer(scratch.bytes.baseAddress!))
+    }
+
+    /// Reading a file or a folder that lives only in iCloud must not download it. For this thread only.
+    static func keepCloudFilesAway() { _ = setiopolicy_np(3, 1, 1) }
 }
 
 /// What the system says about one file, in the order in which it packs the answer.
 private struct Entry {
     var name = "", kind: UInt32 = 0, time = 0, ino: UInt64 = 0, links: UInt32 = 1, disk: UInt64 = 0
     var cloneID: UInt64 = 0, flags: UInt64 = 0, clones: UInt32 = 1
+    /// The volume has answered everything that tells what the file shares.
+    var complete = false
 
     private static let returned: UInt32 = 0x8000_0000, failed: UInt32 = 0x2000_0000
     private static let cName: UInt32 = 0x1, cType: UInt32 = 0x8, cTime: UInt32 = 0x400, cID: UInt32 = 0x0200_0000
@@ -353,21 +369,34 @@ private struct Entry {
         if more & Self.xClone != 0 { cloneID = take(UInt64.self) }
         if more & Self.xFlags != 0 { flags = take(UInt64.self) }
         if more & Self.xClones != 0 { clones = take(UInt32.self) }
+        let forks = Self.xClone | Self.xFlags | Self.xClones
+        complete = common & Self.cID != 0 && file & (Self.fLinks | Self.fDisk) == Self.fLinks | Self.fDisk && more & forks == forks
     }
 
     /// Bytes that no clone holds. Bit 0: may share blocks. Bit 6: shares all of them. Without either
     /// the size is its own, even when a snapshot of Time Machine still holds the blocks for a day.
-    func own(in folder: Int32, _ path: String? = nil) -> UInt64 {
+    /// Nil when it could not be asked.
+    func own(in folder: Int32, _ path: String? = nil) -> UInt64? {
         if flags & 0x41 == 0 { return disk }
-        return flags & 0x40 != 0 && clones > 1 ? 0 : min(disk, Self.privateSize(folder, path ?? name))
+        return flags & 0x40 != 0 && clones > 1 ? 0 : Self.privateSize(folder, path ?? name).map { min(disk, $0) }
     }
 
-    private static func privateSize(_ folder: Int32, _ name: String) -> UInt64 {
+    private static func privateSize(_ folder: Int32, _ name: String) -> UInt64? {
         var want = attrlist()
         want.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
         want.forkattr = 0x8
         var got = (UInt32(0), UInt32(0), UInt32(0), UInt32(0))
-        guard getattrlistat(folder, name, &want, &got, 16, 0x21) == 0, got.0 >= 12 else { return 0 }
+        guard getattrlistat(folder, name, &want, &got, 16, 0x21) == 0, got.0 >= 12 else { return nil }
         return UInt64(got.1) | UInt64(got.2) << 32
+    }
+}
+
+/// Runs blocking disk work on a thread of its own.
+public func offMain<T: Sendable>(_ quality: QualityOfService = .userInitiated, _ work: @escaping @Sendable () -> T) async -> T {
+    await withCheckedContinuation { go in
+        let t = Thread { go.resume(returning: work()) }
+        t.stackSize = 16 << 20
+        t.qualityOfService = quality
+        t.start()
     }
 }

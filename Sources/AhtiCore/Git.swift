@@ -243,8 +243,7 @@ public struct Git: Sendable {
 
     /// How many files of each build git keeps; one build may lie in another, and a file counts for both. Nil when git did not answer for this very repository.
     private func tracked(_ builds: [Item], in root: String) async -> [Item.ID: Int]? {
-        // A broken `.git` makes git answer for the repository above.
-        guard let top = await run(root, ["rev-parse", "--show-toplevel"]), Self.real(String(top.dropLast())) == Self.real(root) else { return nil }
+        guard await answers(for: root) else { return nil }
         // The disk does not tell "Target" from "target", and the index holds what was written there first.
         var ids: [String: Set<Item.ID>] = [:], paths: [String] = []
         for it in builds {
@@ -267,6 +266,71 @@ public struct Git: Sendable {
             // Whatever git names is in one of them.
             if around.isEmpty { return nil }
             for id in around { out[id, default: 0] += 1 }
+        }
+        return out
+    }
+
+    /// A broken `.git` makes git answer for the repository above, and settings can point it at another folder.
+    private func answers(for root: String) async -> Bool {
+        guard let top = await run(root, ["rev-parse", "--show-toplevel"]), let real = Self.real(root) else { return false }
+        return Self.real(String(top.dropLast())) == real
+    }
+
+    // MARK: Single files
+
+    public enum Kept: Sendable, Equatable {
+        case no, tracked
+        /// It lies in a repository that gave no answer. That is never a no.
+        case unknown
+    }
+
+    /// Whether git keeps these files. One question for each repository around them, whatever their number. A file may
+    /// lie in several, one in another, and the index of the outer one can still hold it.
+    public func kept(_ paths: [String]) async -> [String: Kept] {
+        var folders: [String: [String]] = [:], groups: [String: [String]] = [:]
+        for path in paths {
+            let folder = (path as NSString).deletingLastPathComponent
+            let roots = folders[folder] ?? repositories(around: folder)
+            folders[folder] = roots
+            for r in roots { groups[r, default: []].append(path) }
+        }
+        var out = Dictionary(paths.map { ($0, Kept.no) }) { a, _ in a }
+        var left = groups.keys.sorted()[...]
+        while !left.isEmpty {
+            let now = left.prefix(4)
+            left = left.dropFirst(4)
+            let got = await withTaskGroup(of: (String, Set<String>?).self) { all in
+                for root in now { all.addTask { (root, await index(of: root)) } }
+                return await all.reduce(into: [String: Set<String>]()) { if let files = $1.1 { $0[$1.0] = files } }
+            }
+            for root in now {
+                for path in groups[root] ?? [] {
+                    guard let files = got[root] else { if out[path] == .no { out[path] = .unknown }; continue }
+                    if files.contains(Self.plain(path.dropFirst(root.count + 1))) { out[path] = .tracked }
+                }
+            }
+        }
+        return out
+    }
+
+    /// The disk does not tell "Ü" from "ü" or one spelling of it from the other, and the index holds what was written there first.
+    private static func plain(_ rel: some StringProtocol) -> String { rel.precomposedStringWithCanonicalMapping.lowercased() }
+
+    /// Everything the index of this very repository holds. Nil when the answer is missing, cut off or no list of paths.
+    private func index(of root: String) async -> Set<String>? {
+        guard await answers(for: root), let said = await run(root, ["ls-files", "-z", "--cached"], outputLimit: 64 << 20) else { return nil }
+        guard said.isEmpty || said.hasSuffix("\0"), !said.contains("\u{FFFD}") else { return nil }
+        let files = said.split(separator: "\0", omittingEmptySubsequences: false).dropLast()
+        return files.contains { $0.isEmpty || $0.hasPrefix("/") || $0 == ".." || $0.hasPrefix("../") } ? nil : Set(files.map(Self.plain))
+    }
+
+    /// Every repository around a folder, itself and the home folder too. As in `around`, what cannot be seen counts.
+    private func repositories(around folder: String) -> [String] {
+        var at = folder, out: [String] = []
+        while at == places.home || places.rel(at) != nil {
+            var st = stat()
+            if lstat(at + "/.git", &st) == 0 || errno != ENOENT { out.append(at) }
+            at = (at as NSString).deletingLastPathComponent
         }
         return out
     }
@@ -388,13 +452,13 @@ public struct Git: Sendable {
     }
 
     /// `off` are settings that would start programs; the environment wins over the files of the repository.
-    private func run(_ root: String, _ arguments: [String], _ off: [String] = [], fine: Set<Int32> = [0]) async -> String? {
+    private func run(_ root: String, _ arguments: [String], _ off: [String] = [], fine: Set<Int32> = [0], outputLimit: Int = 16 << 20) async -> String? {
         guard let program else { return nil }
         var env = environment
         let set = [("core.fsmonitor", "false"), ("core.hooksPath", "/dev/null")] + off.map { ($0, $0.hasSuffix(".required") ? "false" : "") }
         env["GIT_CONFIG_COUNT"] = "\(set.count)"
         for (n, (key, value)) in set.enumerated() { env["GIT_CONFIG_KEY_\(n)"] = key; env["GIT_CONFIG_VALUE_\(n)"] = value }
-        let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: env, workingDirectory: root, timeLimit: limit, outputLimit: 16 << 20))
+        let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: env, workingDirectory: root, timeLimit: limit, outputLimit: outputLimit))
         guard case .exited(let code) = end.end, fine.contains(code), !end.stdoutCut else { return nil }
         return end.stdoutText
     }

@@ -86,9 +86,9 @@ import SwiftUI
     private func follow() {
         withObservationTracking {
             let level = model.level
-            let title = level.folder.map { "\($0.name) · \(Amount.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Amount.size(model.free)) free") : "Ahti")
-            back.isEnabled = model.levels.count > 1
-            reload.isEnabled = model.isIdle
+            let title = model.duplicates.isShown ? L("Duplicates") : level.folder.map { "\($0.name) · \(Amount.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Amount.size(model.free)) free") : "Ahti")
+            back.isEnabled = model.levels.count > 1 || model.duplicates.isShown
+            reload.isEnabled = model.isIdle && !model.duplicates.isShown
             let done = model.work.flatMap { $0.total > 1 ? Double($0.done) / Double($0.total) : nil }
             if let window = map.window as? ChromeWindow { window.title = title; window.accentBar.progress = done }
         } onChange: { [weak self] in
@@ -101,7 +101,7 @@ import SwiftUI
     /// A field with the cursor in it keeps its own meaning of a key.
     private var editor: NSTextView? { NSApplication.shared.keyWindow?.firstResponder as? NSTextView }
 
-    @objc func sweep() { if let editor { editor.deleteToBeginningOfLine(nil) } else { Task { await model.sweep() } } }
+    @objc func sweep() { if let editor { editor.deleteToBeginningOfLine(nil) } else { Task { await model.removeMarked() } } }
     @objc func reveal() { model.selected.map(model.reveal) }
     @objc func putBack() { Task { await model.undo() } }
     @objc func scan() { Task { await model.scan() } }
@@ -116,18 +116,22 @@ import SwiftUI
     @objc func askJev() { Task { await model.askJev() } }
     @objc func showSettings() { settings.show() }
     @objc func showMap() { map.show() }
+    @objc func showDuplicates() { map.show(); model.showDuplicates() }
     @objc func showGrowth() { model.history.refresh(); growth.show() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let typing = editor != nil
+        // What acts on the map has nothing to act on while the duplicates stand in its place.
+        if model.duplicates.isShown, let action = item.action, [#selector(reveal), #selector(scan), #selector(zoomIn), #selector(zoomOut), #selector(zoomAll), #selector(toggleList), #selector(askJev), #selector(askAgent)].contains(action) { return false }
         switch item.action {
-        case #selector(sweep): return typing || model.canSweep
+        case #selector(sweep): return typing || model.canRemoveMarked
         case #selector(reveal): return model.selected?.placed == true
         case #selector(putBack): return model.isIdle && !model.swept.isEmpty
         case #selector(scan): return model.isIdle
-        case #selector(goIn): return typing || model.isIdle && model.selected?.opens == true
-        case #selector(goUp): return typing || model.levels.count > 1
-        case #selector(goBack): return model.levels.count > 1
+        case #selector(goIn): return typing || model.isIdle && !model.duplicates.isShown && model.selected?.opens == true
+        case #selector(showDuplicates): return model.isIdle
+        case #selector(goUp): return typing || model.levels.count > 1 || model.duplicates.isShown
+        case #selector(goBack): return model.levels.count > 1 || model.duplicates.isShown
         case #selector(zoomIn): return model.isIdle && !model.level.items.isEmpty
         case #selector(zoomOut), #selector(zoomAll): return model.level.lens.isClose
         case #selector(toggleList): item.title = model.showsList ? L("Hide List") : L("Show List"); return true
@@ -154,6 +158,7 @@ import SwiftUI
             $0.line()
             $0.item(L("Hide List"), #selector(toggleList), "l", [.command, .option])
             $0.item(L("What Grew"), #selector(showGrowth), "g")
+            $0.item(L("Find Duplicates"), #selector(showDuplicates), "d")
             $0.item(L("Read the Disk Again"), #selector(scan), "r")
         }
         menu.menu(L("Go")) {

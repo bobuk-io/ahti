@@ -201,6 +201,43 @@ import Testing
         #expect(m.history.unreadable.count == 1 && m.history.growth?.changes.isEmpty == false)
     }
 
+    /// Prepared groups: before the start, on the way, chosen, and after a removal that left some files where they were.
+    @Test func previewOfDuplicates() async throws {
+        guard let out = ProcessInfo.processInfo.environment["BOBUKKIT_PREVIEW_DIR"] else { return }
+        let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" }), d = m.duplicates
+        func see(_ name: String, _ size: CGSize = CGSize(width: 1180, height: 780), dark: Bool = false, scale: Double = 1) async throws { try await draw(m, out, "duplicates-" + name, size, dark: dark, scale: scale) }
+        m.showDuplicates()
+        try await see("start")
+        var inode: UInt64 = 1
+        func file(_ rel: String, _ mb: Double, day n: Int, shared: Bool = false, dark: Bool = false, links: UInt16 = 1) -> DuplicateFile {
+            var st = stat(), ties = Ties()
+            inode += 1
+            (st.st_ino, st.st_size, st.st_blocks, st.st_nlink, st.st_mtimespec.tv_sec) = (inode, off_t(mb * 1e6), blkcnt_t(mb * 1e6 / 512), links, 1_795_000_000 - n * day)
+            ties.add(disk: UInt64(mb * 1e6), own: shared ? 0 : UInt64(mb * 1e6), cloneID: 7, clones: shared ? 3 : 1, ino: inode, links: UInt32(links))
+            return DuplicateFile(paths: ["\(h.places.home)/\(rel)"], state: FileState(st), ties: dark ? nil : ties)
+        }
+        let groups = [DuplicateGroup([file("Movies/Holiday 2023.mov", 8100, day: 900), file("Desktop/Holiday 2023 copy.mov", 8100, day: 40), file("Documents/Archive/From the old Mac/Videos/A rather long name of the same holiday film.mov", 8100, day: 910)]),
+                      DuplicateGroup([file("Downloads/backup.zip", 640, day: 12), file("Documents/backup.zip", 640, day: 300, links: 2)]),
+                      DuplicateGroup([file("Pictures/scan.tiff", 95, day: 5, shared: true), file("Pictures/scan 2.tiff", 95, day: 4, shared: true)]), DuplicateGroup([file("Music/take.wav", 52, day: 77, dark: true), file("Music/take-1.wav", 52, day: 70, dark: true)])]
+        var count = DuplicateProgress.Count()
+        (count.stage, count.files, count.checked, count.total, count.read) = (.comparing, 48_210, 5, 12, 21_400_000_000)
+        count.skipped = Dictionary(uniqueKeysWithValues: DuplicateSkip.allCases.enumerated().map { ($1, [41_002, 1, 22, 5][$0 % 4]) })
+        try await draw(DuplicateSearching(count: count) {}.frame(maxWidth: .infinity, maxHeight: .infinity).themedSurface(theme(false)).environment(\.tokens, theme(false).tokens), out, "duplicates-searching", CGSize(width: 860, height: 420), dark: false)
+        d.finish(DuplicateResult(groups: groups, count: count), count)
+        try await see("found")
+        m.keep(.oldest); m.keep(.folder("\(h.places.home)/Music"))
+        try await see("chosen")
+        try await see("chosen-dark", dark: true)
+        try await see("chosen-narrow-large", CGSize(width: 860, height: 780), scale: 1.6)
+        // None of these files is there: every move is refused, for a file that stays and for one that goes.
+        m.keep(.oldest)
+        await m.removeMarked()
+        #expect(m.swept.isEmpty && !d.choice.refusals.isEmpty)
+        try await see("refused")
+        d.finish(DuplicateResult(groups: [], count: count), count); m.note = nil
+        try await draw(DuplicatesView(model: m, showsSkips: true).themedSurface(theme(false)).environment(\.tokens, theme(false).tokens), out, "duplicates-none", CGSize(width: 860, height: 760), dark: false)
+    }
+
     /// Heaps of things with long and short names, a few of them clones, some at one and the same place.
     func crowd(_ n: Int) throws -> Model {
         let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" })
@@ -279,6 +316,8 @@ import Testing
         try await Task.sleep(for: .milliseconds(700))
         let view = try #require(window.contentView)
         view.layoutSubtreeIfNeeded()
+        // What stands in a window must not make it taller than the person did.
+        #expect(view.bounds.height <= ChromeMetrics.windowSize(forBody: size).height + 1, "\(name)")
         let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)

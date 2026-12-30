@@ -48,7 +48,7 @@ struct Level {
 }
 
 @MainActor @Observable final class Model {
-    enum Busy: Equatable { case scan, look(String), sweep, restore, tool, ask, git }
+    enum Busy: Equatable { case scan, look(String), sweep, restore, tool, ask, git, duplicates }
 
     private(set) var levels: [Level] = [Level(items: [], least: 1_000_000_000, rest: 183, scale: .whole)]
     private(set) var busy: Busy? { didSet { if !mayProbe { probe.stop() } } }
@@ -111,6 +111,13 @@ struct Level {
     /// Opens the window with it; set by the app.
     @ObservationIgnored var showGrowth: () -> Void = {}
     private var progress = Tally()
+
+    /// The search for equal files and what the person has chosen there. It has nothing to do with the marks of the map,
+    /// and nothing that goes to an agent, to Jev or into the history reads it.
+    let duplicates = Duplicates()
+    /// What the map had of the files that left from there, to put back exactly that.
+    private var taken: [Item.ID: Taken] = [:]
+    private struct Taken { var shown: Item? }
 
     init(places: Places = .current, remover: Remover? = nil, key: @escaping @Sendable () -> String = JevKey.read, mac: Mac = .live) {
         self.places = places
@@ -455,6 +462,7 @@ struct Level {
 
     /// Back to the level with this number; the folder one came from stays selected.
     func up(to n: Int? = nil) {
+        if duplicates.isShown { return leaveDuplicates() }
         if isReading { return cancel() }
         let n = n ?? levels.count - 2
         guard isIdle, n >= 0, n < levels.count - 1 else { return }
@@ -464,7 +472,7 @@ struct Level {
     }
 
     /// Stops the reading, or the removal after the thing that is on its way.
-    func cancel() { progress.stop(); work?.stopping = true }
+    func cancel() { progress.stop(); duplicates.stop(); work?.stopping = true }
 
     private func read<T: Sendable>(_ kind: Busy, _ work: @escaping @Sendable (Tally) -> T?) async -> T? {
         let progress = Tally()
@@ -538,7 +546,7 @@ struct Level {
         for m in last.reversed() {
             work?.name = m.item.name
             let got = await offMain { remover.restore([m]) }
-            for b in got.back { putBack(b.item); work?.bytes += b.item.bytes }
+            for b in got.back { returned(b.item); work?.bytes += b.item.bytes }
             refused += got.refused
             left.removeLast()
             work?.done += 1
@@ -548,6 +556,101 @@ struct Level {
         note = Self.say(refused, L("Not put back")) ?? (left.isEmpty ? L("Everything is back.") : L("Still in the Trash: \(left.count)."))
         work = nil
         busy = nil
+    }
+
+    // MARK: Equal files
+
+    /// The button and the key that remove act on what is on the screen.
+    func removeMarked() async { if duplicates.isShown { await sweepDuplicates() } else { await sweep() } }
+    var canRemoveMarked: Bool { duplicates.isShown ? canSweepDuplicates : canSweep }
+    var canSweepDuplicates: Bool { isIdle && !duplicates.choice.marked.isEmpty }
+
+    func showDuplicates() { if isIdle { note = nil; duplicates.isShown = true } }
+    /// Back to the map; a running search is stopped first.
+    private func leaveDuplicates() {
+        if busy == .duplicates { return cancel() }
+        if isIdle { note = nil; duplicates.isShown = false }
+    }
+
+    /// Only the button starts it. What was found before goes, with all marks.
+    func findDuplicates() async {
+        guard isIdle, let least = duplicates.least else { return }
+        note = nil
+        busy = .duplicates
+        let progress = DuplicateProgress(), search = DuplicateSearch(places: places, git: git)
+        let task = Task.detached { await search.run(least: least, progress: progress) }
+        duplicates.begin { task.cancel(); progress.stop() }
+        let ticker = Task { while !Task.isCancelled { duplicates.count = progress.count; try? await Task.sleep(for: .milliseconds(100)) } }
+        let got = await task.value
+        ticker.cancel()
+        duplicates.finish(got, progress.count)
+        if got == nil { note = L("Stopped. What was not compared to the end is not shown.") }
+        busy = nil
+    }
+
+    func toggle(_ f: DuplicateFile) {
+        guard isIdle else { return }
+        if !duplicates.choice.toggle(f.id) { note = L("At least one file of a group stays.") }
+    }
+    func keep(_ rule: DuplicateChoice.Keep, in group: DuplicateGroup.ID? = nil) {
+        guard isIdle else { return }
+        var rule = rule, folder = ""
+        if case .folder(let path) = rule {
+            // The home folder may be behind a link, and the groups name it as the map does.
+            let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path, home = URL(fileURLWithPath: places.home).resolvingSymlinksInPath().path
+            let same = real == home || real.hasPrefix(home + "/") ? places.home + real.dropFirst(home.count) : path
+            (rule, folder) = (.folder(same), (same as NSString).lastPathComponent)
+        }
+        let untouched = duplicates.choice.keep(rule, in: group)
+        note = untouched == 0 ? nil : L("No file of these groups lies in “\(folder)”, so they stay as they were: \(untouched).")
+    }
+    func unmarkDuplicates(in group: DuplicateGroup.ID? = nil) { if isIdle { note = nil; duplicates.choice.clear(in: group) } }
+
+    /// Every file is compared again with one that stays, right before it moves.
+    func sweepDuplicates() async {
+        guard canSweepDuplicates else { return }
+        let jobs = duplicates.choice.jobs, remover = remover, search = DuplicateSearch(places: places, git: git), progress = DuplicateProgress()
+        guard !jobs.isEmpty else { return }
+        note = nil
+        busy = .sweep
+        work = Work(name: "", total: jobs.count)
+        duplicates.stops { progress.stop() }
+        duplicates.choice.forgetRefusals()
+        var moved: [Moved] = [], bytes: UInt64 = 0, refused: [(name: String, why: String)] = []
+        jobs: for (file, stay) in jobs {
+            work?.name = file.name
+            // One that did not pass a moment ago is no longer a copy to rely on.
+            let sure = stay.filter { duplicates.choice.doubts[$0.id] == nil }
+            switch await remover.sweep(file, keeping: sure, by: search, progress: progress) {
+            case .stopped: break jobs
+            case .moved(let m):
+                taken[m.item.id] = Taken(shown: levels.lazy.flatMap(\.items).first { $0.id == m.item.path })
+                drop(m.item)
+                duplicates.choice.moved(file.id)
+                moved.append(m)
+                bytes += file.bytes
+                work?.bytes += file.bytes
+            case .refused(let doubt):
+                duplicates.choice.refused(file.id, doubt)
+                refused.append((file.name, doubt.why))
+            }
+            work?.done += 1
+            if work?.stopping == true { break }
+        }
+        if !moved.isEmpty { swept.append(moved) }
+        let known = moved.map(\.item).filter(\.tied), frees = Reclaim(bytes: await offMain { Item.frees(known) }, unknown: moved.count - known.count)
+        let size = Amount.size(bytes)
+        let gone = moved.isEmpty ? nil : known.isEmpty ? L("\(size) in the Trash. How much emptying it frees is not known.") : L("\(size) in the Trash. Emptying it frees \(frees.text).")
+        note = [gone, refused.first.map { "\(L("Not removed")): \($0.name). \($0.why)\(refused.count > 1 ? L(", and \(refused.count - 1) more") : "")." }].compactMap { $0 }.joined(separator: " ")
+        work = nil
+        busy = nil
+    }
+
+    /// A file that left from the groups comes back to its group, and to the map only when it stood there.
+    private func returned(_ it: Item) {
+        guard let known = taken.removeValue(forKey: it.id) else { return putBack(it) }
+        if let shown = known.shown { putBack(shown) } else { for n in levels.indices { shift(n, it) { $0.bytes += it.bytes; $0.frees += it.frees } } }
+        duplicates.choice.back(it.id)
     }
 
     /// After the person's yes.
@@ -770,16 +873,6 @@ struct Level {
 
     func reveal(_ it: Item) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: it.path)]) }
     func openAccess() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!) }
-}
-
-/// Runs blocking disk work on a thread of its own.
-func offMain<T: Sendable>(_ quality: QualityOfService = .userInitiated, _ work: @escaping @Sendable () -> T) async -> T {
-    await withCheckedContinuation { go in
-        let t = Thread { go.resume(returning: work()) }
-        t.stackSize = 16 << 20
-        t.qualityOfService = quality
-        t.start()
-    }
 }
 
 enum JevKey {

@@ -108,9 +108,14 @@ struct ThingsList: View {
                         .help(L("Ask Jev about unclear folders: \(model.unknown.count). Names are sent, not the contents."))
                 }
             }
-            Button(L("What Grew")) { model.showGrowth() }
-                .disabled(!model.scanned)
-                .help(L("What has changed on the disk between two scans, ⌘G"))
+            HStack(spacing: 8) {
+                Button(L("What Grew")) { model.showGrowth() }
+                    .disabled(!model.scanned)
+                    .help(L("What has changed on the disk between two scans, ⌘G"))
+                Button(L("Duplicates")) { model.showDuplicates() }
+                    .disabled(!model.isIdle)
+                    .help(L("Find files with the same contents, ⌘D. Nothing is read before you start it."))
+            }
             if !model.suggested.isEmpty {
                 Button(L("Mark What Is Suggested: \(model.suggested.count)")) { model.markSuggested() }
                     .disabled(!model.isIdle)

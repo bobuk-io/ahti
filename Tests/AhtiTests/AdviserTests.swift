@@ -72,7 +72,7 @@ import Testing
          Item(name: "Нечто", path: h.places.home + "/.zzz", care: .unknown, bytes: 2_000_000_000)]
     }
 
-    @Test func theAgentGetsNamesWithoutTheHomePath() throws {
+    @Test func theAgentGetsNamesWithoutTheHomePath() async throws {
         let h = try Home(), all = items(h)
         let s = Advisor.sheet(all, marked: [all[0].id], inside: [all[2].id: ["a", "b"]], places: h.places, room: 10_000)
         let lines = s.text.split(separator: "\n")
@@ -80,6 +80,13 @@ import Testing
         let first = try #require(try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any])
         #expect(first["n"] as? Int == 1 && first["in"] as? String == "~/Library/Caches" && first["marked"] as? Bool == true)
         #expect(lines[2].contains(#""contains":["a","b"]"#) && lines[2].contains(#""in":"~""#))
+        // The search for equal files changes nothing in it, and neither contents nor findings get in.
+        let marker = "MARK-91cc-contents " + String(repeating: "y", count: 70_000)
+        for n in ["pair-one", "pair-two"] { try h.write("Documents/\(n)", Data(marker.utf8)) }
+        #expect(await DuplicateSearch(places: h.places).run(least: 1)?.groups.map(\.files.count) == [2])
+        let again = Advisor.sheet(all, marked: [all[0].id], inside: [all[2].id: ["a", "b"]], places: h.places, room: 10_000), sent = Advisor.prompt("What can go?", place: "the whole Mac", sheet: again, first: true)
+        #expect(again == s)
+        for secret in ["MARK-91cc", "yyyy", "pair-one", "pair-two", "70019", "equal file"] { #expect(!sent.contains(secret), "\(secret)") }
     }
 
     @Test func aLongListIsCutToFit() throws {

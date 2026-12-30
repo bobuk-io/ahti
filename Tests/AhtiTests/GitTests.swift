@@ -177,6 +177,49 @@ final class Repos {
         #expect(risks.count == 4 && risks[0].hasPrefix("the repository “dep” inside: not committed"), "\(risks)")
     }
 
+    @Test func filesThatGitKeepsAreNoDuplicates() async throws {
+        let r = try Repos(), log = r.path("asked"), program = try #require(Repos.program), one = Data("equal in every place".utf8)
+        func git(_ name: String, _ script: String, limit: TimeInterval = 30) throws -> Git {
+            Git(places: Places(home: r.places.home, apps: r.places.apps, git: try r.home.dir.executable("bin/\(name)", script: "#!/bin/sh\n\(script)\n").path), limit: limit)
+        }
+        let kept = ["p/kept", "p/sub/Kept too", "w/kept", "q/kept"], free = ["p/new", "p/ignored/x", "w/new", "free/1", "free/2"]
+        for f in kept { try r.home.write(f, one) }
+        try r.home.write("p/.gitignore", Data("ignored\n".utf8))
+        for p in ["p", "q"] { try r.git(p, "init", "-q", "-b", "main"); if p == "p" { try FileManager.default.removeItem(atPath: r.path("w")) }; try r.commit(p) }
+        try r.git("p", "worktree", "add", "-q", "../w", "-b", "side")
+        for f in free { try r.home.write(f, one) }
+        // The disk does not mind the case, and a repository made later inside of another one takes nothing away from it.
+        try FileManager.default.moveItem(atPath: r.path("p/sub/Kept too"), toPath: r.path("p/sub/KEPT too")); try r.git("p/sub", "init", "-q")
+        let all = kept.dropFirst(2) + ["p/kept", "p/sub/KEPT too"] + free, counting = try git("git", "echo \"$1 $PWD\" >> '\(log)'\nexec '\(program)' \"$@\"")
+        let said = await counting.kept(all.map(r.path))
+        for f in all { #expect(said[r.path(f)] == (free.contains(f) ? .no : .tracked), "\(f)") }
+        // Four repositories, two short questions for each, however many files.
+        let asked = try String(contentsOfFile: log, encoding: .utf8).split(separator: "\n")
+        #expect(asked.count == 8 && asked.count { $0.hasPrefix("rev-parse ") } == 4 && asked.count { $0.hasPrefix("ls-files ") } == 4)
+        // The search keeps all of them out before it opens any.
+        let w = Watch(), p = DuplicateProgress()
+        var search = w.search(r.places)
+        let got = await search.run(least: 5, progress: p)
+        #expect(got?.groups.map { Set($0.files.map(\.path)) } == [Set(free.map(r.path))] && Set(w.opened) == Set(free.map(r.path)) && p.count.skipped[.tracked] == 5, "the worktree has its own copy of what lies deeper")
+        // No answer, half an answer and a strange one are never a no, and say nothing about files in no repository.
+        try FileManager.default.createDirectory(atPath: r.path("broken/.git"), withIntermediateDirectories: true); try r.home.write("broken/x", one)
+        let inside = [r.path("p/new"), r.path("broken/x")], outside = r.path("free/1")
+        for (n, g) in [try git("fails", "exit 128"), try git("sleeps", "exec sleep 60", limit: 0.5), try git("half", "[ \"$1\" = rev-parse ] && pwd -P || exit 1"), try git("cut", "[ \"$1\" = rev-parse ] && pwd -P || printf 'a\\0b'"),
+                       try git("odd", "[ \"$1\" = rev-parse ] && pwd -P || printf '../a\\0'"), try git("other", "echo /tmp"), Git(places: r.home.places)].enumerated() {
+            let said = await g.kept(inside + [outside])
+            #expect(said == [inside[0]: .unknown, inside[1]: .unknown, outside: .no], "\(n)")
+        }
+        #expect(await Git(places: r.places).kept(inside) == [inside[0]: .no, inside[1]: .unknown])
+        // What git has taken in since the search does not go, nor does a file beside which it has fallen silent.
+        let files = try #require(got).groups[0].files, new = try #require(files.first { $0.path == r.path("p/new") }), stay = try #require(files.first { $0.path == outside })
+        try r.git("p", "add", "new")
+        search = DuplicateSearch(places: r.places)
+        guard case .refused(let doubt) = await r.home.remover.sweep(new, keeping: [stay], by: search) else { Issue.record("a file that git keeps has gone"); return }
+        #expect(doubt.why == "git keeps this file" && doubt.culprit == new.id)
+        guard case .refused(let silent) = await r.home.remover.sweep(new, keeping: [stay], by: DuplicateSearch(places: r.home.places)) else { Issue.record("it has gone without an answer"); return }
+        #expect(silent.why == "git could not check this" && r.home.exists("p/new"))
+    }
+
     @Test func withoutAnAnswerFromGitABuildIsNotSafe() async throws {
         let r = try Repos(), no = "git could not check this"
         try r.make("p"); try r.home.file("p/target/x", 1); try r.home.file("free/target/x", 1); try r.home.file("p/broken/target/x", 1); try r.home.file("p/broken/.git/x", 1)
@@ -213,6 +256,7 @@ final class Repos {
         try r.home.file("p/target/x", 1)
         let it = try build(r, "p/target")
         #expect(await git.check([it], in: p)[it.id]?.risks() == [])
+        #expect(await git.kept([p + "/a.txt", p + "/target/x"]) == [p + "/a.txt": .tracked, p + "/target/x": .no])
         try FileManager.default.removeItem(atPath: p + "/target")
         let s = await git.state(p)
         #expect(s.trouble == nil && s.changed == 1 && !FileManager.default.fileExists(atPath: trap))

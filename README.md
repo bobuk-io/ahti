@@ -87,6 +87,7 @@ things first, those outside the corner; zoom in to see them, or point at a dot t
 | Cmd-J | Sort things out with an agent |
 | Cmd-R, Cmd-Shift-R | Read the disk again, show in Finder |
 | Cmd-G | What has grown between two scans |
+| Cmd-D | Find files with the same contents |
 
 Every file or folder of 200 MB or more is on the map. The four colours say what a removal costs: green comes back by
 itself, blue is a program, orange is personal, grey is unclear.
@@ -114,6 +115,42 @@ The history stays on this Mac, in `~/Library/Application Support/Ahti/history`: 
 folders were closed. Ahti keeps up to 20 scans and 50 MB; when there is more, the oldest go. A record that alone is too
 big is not saved, and Ahti says so. One scan or all of them can be deleted in the same window; the folders they tell of
 are not touched. Agents and Jev never get the history, and the sandbox of the agent keeps it closed.
+
+## Duplicates
+
+**Duplicates** (Cmd-D, or the button above the list) finds files with exactly the same contents and lets you move the
+copies you do not need to the Trash. It is a search of its own and starts only when you press **Find Duplicates**.
+
+It looks at files of 10 MB or more. Write another size to change that; 0 looks at every file, empty ones too. The 200 MB of
+the map do not matter here. Files of one size are told apart by short samples, and those that are still alike are compared
+byte by byte to the end. While it works you see the stage, how much is checked and how much was read. **Stop** ends it at
+once, and then nothing is shown.
+
+**This is the one place where Ahti reads what is inside your files.** The scan for the map goes by names, sizes and dates and
+never opens them for this. The search reads whole files, only on this Mac, and keeps nothing of them: contents, samples and
+results go to no log, no history, no agent and not to Jev.
+
+- **Where it looks**: your own folders in the home folder, on the same disk. Programs and their data, builds, caches,
+  folders of AI agents, folders that open as one document (a Photos library, an app), hidden and private places, links
+  and other disks stay out.
+- **iCloud and other clouds**: a file that is not on this Mac is left out and never downloaded.
+- **Git**: a file that a repository or a worktree keeps is never offered. When git gives no answer, its files stay out too.
+- What was left out, changed meanwhile or could not be read is counted under "Not compared", with the reason.
+
+Groups that can free the most come first. Nothing is marked in advance. Mark files by hand, or let a group or all groups keep
+the oldest file, the newest one or those in a folder you pick; a group with no file in that folder stays as it was. One
+file of every group always stays, and Ahti does not let you mark the last one.
+
+"Frees" is a careful estimate of what comes free once the Trash is empty. Two names of one file (hard links) are one file here
+and go together. Blocks shared with a clone, or with a name outside the search, are not counted as free, and where the
+disk gives no answer it says "not known". The free space may grow by less, or later, because of snapshots.
+
+Before each file moves, Ahti checks it and every file that stays once more: same place, same file, not kept by git. Then it
+compares the whole contents again with one of those that stay. What has changed stays where it is, with the reason beside it. Cmd-Z puts the files back and never
+over a file that has taken the place since. Between this check and the move a very short moment remains in which another
+program could still change a file; the Trash keeps what was moved.
+
+Similar photos, whole folders and replacing copies with clones are not a part of it.
 
 ## What it does not do
 
@@ -160,7 +197,8 @@ name, the name of the folder above and up to twelve names inside. The key is set
 
 ## Privacy
 
-Ahti has no account, no analytics and no server. By itself it sends nothing. The saved scans never leave the Mac. The network is used only on your click: the chat
+Ahti has no account, no analytics and no server. By itself it sends nothing. The saved scans never leave the Mac, and neither do the contents that the search for
+duplicates reads. The network is used only on your click: the chat
 agent through your account with it, Jev, and "Check with the git Server" (`git ls-remote`). The Jev key is kept in
 Keychain. See [SECURITY.md](SECURITY.md).
 

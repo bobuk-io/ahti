@@ -24,7 +24,7 @@ struct ContentView: View {
     var body: some View {
         let tokens = theme.tokens
         VStack(spacing: 0) {
-            main(tokens)
+            if model.duplicates.isShown { DuplicatesView(model: model) } else { main(tokens) }
             tokens.lineColor.frame(height: 1)
             ShortcutFooter(hints, palette: theme.pickerPalette, settingsLabel: L("Settings"), settingsHelp: L("Settings · ⌘,"), onSettings: settings)
                 // The window is never narrower than this. Without it the hints ask for the height they would need
@@ -52,7 +52,8 @@ struct ContentView: View {
     }
 
     private var hints: [ShortcutHint] {
-        [.init(L("wheel"), L("zoom")), .init("⌘↓", L("inside"))] + (model.levels.count > 1 ? [.init("⌘↑", L("up"))] : [])
+        if model.duplicates.isShown { return [.init("⌘⌫", L("to Trash"), help: "\(L("Move to Trash")), ⌘⌫"), .init("⌘Z", L("put back")), .init("⌘↑", L("to the map"))] }
+        return [.init(L("wheel"), L("zoom")), .init("⌘↓", L("inside"))] + (model.levels.count > 1 ? [.init("⌘↑", L("up"))] : [])
             + [.init(L("space"), L("mark")), model.removal, .init("⌘J", L("agent"))]
     }
 

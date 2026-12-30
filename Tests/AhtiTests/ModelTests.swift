@@ -201,16 +201,117 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
                       requestTimeout: .seconds(30), turnTimeout: .seconds(30))
         }
         let chat = try #require(adviser.session)
+        // Nor of what the search for equal files has read, found and marked.
+        for n in ["pair-one", "pair-two"] { try h.write("Documents/\(n)", Data(("MARK-5d2e-contents " + String(repeating: "z", count: 70_000)).utf8)) }
+        m.duplicates.limit = "0.01"; await m.findDuplicates(); m.keep(.oldest)
+        #expect(m.duplicates.choice.groups.map(\.files.count) == [2] && m.duplicates.choice.marked.count == 1)
         await adviser.look()
         chat.draft = "What can go?"; chat.send()
         for _ in 0..<1500 where chat.phase != .ready || chat.messages.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
         let sent = try String(contentsOfFile: log, encoding: .utf8), jev = String(decoding: try Jev(key: "k", places: h.places).body(m.level.items), as: UTF8.self)
         #expect(sent.contains("com.acme.here") && before.text.contains("com.acme.here"))
-        for text in [sent, jev] { #expect(!text.contains("vanished") && !text.contains("scan-") && !text.contains("history/")) }
+        for text in [sent, jev] {
+            #expect(!text.contains("vanished") && !text.contains("scan-") && !text.contains("history/"))
+            #expect(!["MARK-5d2e", "zzzz", "pair-one", "pair-two", "equal file"].contains { text.contains($0) })
+        }
         await adviser.shutdown()
         // All of it goes, and nothing else.
         g.removeAll(); await g.done()
         #expect(g.saved.isEmpty && g.growth == nil && h.exists("Library/Caches/com.acme.here/x"))
+    }
+
+    /// Found, chosen, moved and brought back, as a person does it.
+    @Test func duplicatesGoToTheTrashAndComeBack() async throws {
+        let h = try Home(), m = model(h), whole = Heap.bytes(3, 400_000)
+        for (n, age) in [("Movies/film", 5), ("Documents/film copy", 90), ("old/scene", 30)] { try h.write(n, whole, age: age) }
+        for n in ["a", "b"] { try h.write("Pictures/\(n)", Heap.bytes(4, 300_000)) }
+        func path(_ rel: String) -> String { "\(h.places.home)/\(rel)" }
+        // The map shows one of them inside a folder and another as a thing of its own.
+        m.level.items = try ["Movies", "old/scene"].map { var it = try h.item($0, care: .own); (it.bytes, it.frees) = (1_000_000, 1_000_000); return it }
+        m.level.scale = Scale(low: 1000, high: 1e9)
+        let map = m.level.items
+        m.showDuplicates()
+        #expect(m.duplicates.isShown && !m.duplicates.isKnown && m.duplicates.least == 10_000_000 && !m.canRemoveMarked)
+        m.duplicates.limit = "nothing"; await m.findDuplicates()
+        #expect(m.duplicates.least == nil && !m.duplicates.isKnown)
+        m.duplicates.limit = "0,3"
+        async let search: Void = m.findDuplicates()
+        while m.busy != .duplicates { await Task.yield() }
+        // Nothing else starts meanwhile, and the search does not start twice.
+        await m.scan(); await m.findDuplicates(); await m.removeMarked()
+        await search
+        #expect(m.isIdle && !m.scanned && m.duplicates.choice.groups.map(\.files.count) == [3, 2] && m.duplicates.choice.marked.isEmpty && m.duplicates.count.read > 0)
+        m.keep(.folder(path("Documents")))
+        #expect(m.duplicates.choice.marked == [path("Movies/film"), path("old/scene")] && m.note?.contains("“Documents”") == true && m.note?.hasSuffix("1.") == true)
+        #expect(m.level.marked.isEmpty && m.canRemoveMarked)
+        // The file that is to stay in the other group has changed: nothing goes there, and it no longer counts as a copy.
+        let a = m.duplicates.choice.groups[1].files[0], b = m.duplicates.choice.groups[1].files[1]
+        m.toggle(b); m.toggle(a)
+        #expect(m.note == "At least one file of a group stays." && m.duplicates.choice.marked.count == 3)
+        try h.write("Pictures/a", Data("changed".utf8))
+        await m.removeMarked()
+        #expect(!h.exists("Movies/film") && !h.exists("old/scene") && h.exists("Documents/film copy") && h.exists("Pictures/b"))
+        #expect(m.duplicates.choice.groups.map(\.id) == [a.id] && m.duplicates.choice.doubts[a.id] != nil && m.duplicates.choice.refusals[b.id]?.contains("“a”") == true && !m.duplicates.choice.mayToggle(b.id))
+        #expect(m.level.items.map(\.path) == [path("Movies")] && m.level.items[0].bytes < 1_000_000 && m.swept.count == 1 && m.note?.contains("Not removed: b.") == true, "\(m.note ?? "")")
+        await m.undo()
+        #expect(h.exists("Movies/film") && h.exists("old/scene") && m.duplicates.choice.groups.map(\.files.count) == [3, 2] && m.duplicates.choice.marked.isEmpty)
+        #expect(m.level.items.sorted { $0.path < $1.path } == map && m.note == "Everything is back.")
+        // They may go again: the way there and back is no change.
+        m.keep(.newest, in: m.duplicates.choice.groups[0].id); await m.removeMarked()
+        #expect(h.exists("Movies/film") && !h.exists("old/scene") && !h.exists("Documents/film copy"))
+        // A new search begins with nothing marked, and back on the map everything is as it was.
+        await m.findDuplicates()
+        #expect(m.duplicates.choice.groups.isEmpty && m.duplicates.isKnown)
+        m.up()
+        #expect(!m.duplicates.isShown && m.levels.count == 1)
+    }
+
+    @Test func aStoppedSearchShowsNothing() async throws {
+        let h = try Home(), m = model(h)
+        for n in ["a", "b"] { try h.write(n, Data("same".utf8)) }
+        m.duplicates.limit = "0"; m.showDuplicates()
+        await m.findDuplicates()
+        m.keep(.oldest)
+        #expect(m.duplicates.choice.marked.count == 1)
+        async let search: Void = m.findDuplicates()
+        while m.busy != .duplicates { await Task.yield() }
+        m.up()
+        await search
+        #expect(m.isIdle && m.duplicates.isShown && !m.duplicates.isKnown && m.duplicates.choice.groups.isEmpty && !m.canRemoveMarked && m.note?.hasPrefix("Stopped.") == true)
+    }
+
+    @Test func somethingStaysInEveryGroup() throws {
+        func file(_ path: String, _ seconds: Int, _ nanos: Int = 0, more: [String] = []) -> DuplicateFile {
+            var st = stat()
+            st.st_ino = UInt64(path.hashValue.magnitude); st.st_mtimespec = timespec(tv_sec: seconds, tv_nsec: nanos)
+            return DuplicateFile(paths: [path] + more, state: FileState(st))
+        }
+        let one = DuplicateGroup([file("/h/a/1", 50), file("/h/b/2", 10), file("/h/b/deep/3", 90), file("/h/bb/4", 90)]), two = DuplicateGroup([file("/h/x", 7, 5), file("/h/y", 7, 5, more: ["/h/b/y"]), file("/h/z", 7, 6)])
+        var c = DuplicateChoice([one, two])
+        func stay() -> [[String]] { c.groups.map { c.staying(in: $0).map(\.path) } }
+        #expect(c.marked.isEmpty && c.jobs.isEmpty)
+        // Equal dates: the first path, for both rules; a part of a second counts.
+        #expect(c.keep(.oldest) == 0 && stay() == [["/h/b/2"], ["/h/x"]])
+        #expect(c.keep(.newest) == 0 && stay() == [["/h/b/deep/3"], ["/h/z"]])
+        #expect(c.jobs.count == 5 && c.jobs.allSatisfy { !$0.keeping.isEmpty && !$0.keeping.map(\.id).contains($0.file.id) })
+        // Everything in the folder and below stays, by any name of a file; "bb" is another folder.
+        #expect(c.keep(.folder("/h/b")) == 0 && stay() == [["/h/b/2", "/h/b/deep/3"], ["/h/y"]])
+        // One group without a match stays as it was, marks and all; the same for one group alone.
+        #expect(c.keep(.folder("/h/a")) == 1 && stay() == [["/h/a/1"], ["/h/y"]] && c.keep(.folder("/nowhere"), in: two.id) == 1 && stay() == [["/h/a/1"], ["/h/y"]])
+        #expect(c.keep(.folder("/h")) == 0 && c.marked.isEmpty)
+        c.keep(.oldest, in: two.id)
+        #expect(stay() == [one.files.map(\.path), ["/h/x"]] && !c.mayToggle("/h/x") && !c.toggle("/h/x") && !c.toggle("/h/none"))
+        // The last one may go only when another comes back.
+        #expect(c.toggle("/h/z") && c.toggle("/h/x") && stay()[1] == ["/h/z"])
+        c.clear(in: two.id)
+        #expect(c.marked.isEmpty)
+        // A file that did not pass the check is no copy to rely on.
+        c.refused("/h/x", .init(why: "changed", culprit: "/h/y")); c.toggle("/h/x")
+        #expect(c.doubts == ["/h/y": "changed"] && c.refusals == ["/h/x": "changed"] && !c.mayToggle("/h/z") && c.keep(.folder("/h/b"), in: two.id) == 1)
+        c.moved("/h/x")
+        #expect(c.groups[1].files.map(\.path) == ["/h/y", "/h/z"] && !c.mayToggle("/h/z"))
+        c.back("/h/x")
+        #expect(c.groups[1].files.count == 3)
     }
 
     @Test func whatWasAddedStaysAfterReadingTheDiskAgain() async throws {

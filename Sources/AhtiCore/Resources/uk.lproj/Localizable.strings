@@ -26,6 +26,7 @@
 "Read the disk again · ⌘R" = "Перевірити диск заново · ⌘R";
 "Settings" = "Налаштування";
 "What Grew" = "Що виросло";
+"Duplicates" = "Однакові файли";
 "Ahti · %@ free" = "Ahti · вільно %@";
 "Hide List" = "Сховати список";
 "Show List" = "Показати список";
@@ -38,6 +39,7 @@
 "Zoom In" = "Більше";
 "Zoom Out" = "Менше";
 "Whole Map" = "Уся карта";
+"Find Duplicates" = "Знайти однакові";
 "Read the Disk Again" = "Перевірити диск заново";
 "Go" = "Перехід";
 "Into Folder" = "У папку";
@@ -54,6 +56,9 @@
 "Move to Trash Anyway" = "Усе одно прибрати у Смітник";
 "Unmark Them" = "Зняти з них позначки";
 "And %@ more." = "І ще %@.";
+"to Trash" = "у Смітник";
+"put back" = "повернути";
+"to the map" = "до карти";
 "wheel" = "колесо";
 "zoom" = "масштаб";
 "inside" = "всередину";
@@ -90,6 +95,56 @@
 "The key is in the Keychain." = "Ключ у В'язці ключів.";
 "Jev names unclear folders only when you ask. It gets the name of the folder, the name of the folder above it and up to twelve names inside. The contents of files, documents, downloads, photos and videos are not sent." = "Jev називає незрозумілі папки, лише коли ви його запитаєте. Йому надсилаються ім'я папки, ім'я папки над нею та до дванадцяти імен усередині. Вміст файлів, документи, завантаження, фото й відео не надсилаються.";
 
+/* DuplicatesView.swift */
+"Files of at least" = "Файли не менші за";
+"Size in MB" = "Розмір у МБ";
+"MB" = "МБ";
+"Search Again" = "Шукати ще раз";
+"In All Groups" = "В усіх групах";
+"Write a size in megabytes. 0 looks at every file, empty ones too." = "Напишіть розмір у мегабайтах. З нулем перевіряються всі файли, порожні теж.";
+"Ahti reads whole files here to compare them, only on this Mac. Reading the disk for the map never opens them: it goes by names, sizes and dates." = "Тут Ahti читає файли повністю, щоб порівняти їх, і лише на цьому Mac. Читання диска для карти їх не відкриває: там досить імен, розмірів і дат.";
+"No equal files" = "Однакових файлів немає";
+"No two files of this size have the same contents in the places that were searched." = "У перевірених місцях немає двох файлів такого розміру з однаковим вмістом.";
+"Files with the same contents" = "Файли з однаковим вмістом";
+"Ahti looks in your own folders. Programs and their data, builds, caches, packages, hidden places and files kept by git stay out." = "Ahti шукає у ваших папках. Програми та їхні дані, збірки, кеші, пакунки, приховані місця й файли з git не беруть участі.";
+"%@ file looked at|%@ files looked at" = "Переглянуто %@ файл|Переглянуто %@ файли|Переглянуто %@ файлів";
+"Read from files: %@" = "Прочитано з файлів: %@";
+"Not compared: %@" = "Не порівнювалися: %@";
+"Put Back" = "Повернути";
+"Put back from the Trash, ⌘Z" = "Повернути зі Смітника, ⌘Z";
+"Nothing marked" = "Нічого не позначено";
+"Marked %@ of %@" = "Позначено %@ із %@";
+"Frees: %@" = "Звільнить: %@";
+"An estimate of the blocks that come free once the Trash is empty. The free space of the disk may grow by less or later: clones, other names of a file and snapshots can hold the same blocks." = "Оцінка: стільки блоків звільниться після очищення Смітника. Вільного місця може побільшати не одразу або не на стільки: ті самі блоки можуть тримати клони, інші імена файлу та знімки диска.";
+"Every file is compared again with one that stays, then it moves. ⌘⌫" = "Кожен файл ще раз порівнюється з тим, що залишається, і лише потім переноситься. ⌘⌫";
+"Checked %@ of %@" = "Перевірено %@ з %@";
+"Looking at names, sizes and dates" = "Дивлюся імена, розміри й дати";
+"Asking git which files it keeps" = "Питаю git, які файли він зберігає";
+"Reading short samples" = "Читаю короткі зразки";
+"Comparing whole contents" = "Порівнюю вміст повністю";
+"Working out what comes free" = "Рахую, скільки звільниться";
+"Keep the Oldest" = "Залишити найстаріший";
+"Keep the Newest" = "Залишити найновіший";
+"Keep Files in a Folder…" = "Залишити файли з папки…";
+"Unmark All" = "Зняти всі позначки";
+"Keep" = "Залишити";
+"Files in this folder and below it stay, the others of their groups are marked." = "Файли в цій папці та глибше залишаться, решту в їхніх групах буде позначено.";
+"%@ equal file|%@ equal files" = "%@ однаковий файл|%@ однакові файли|%@ однакових файлів";
+"%@ each" = "по %@";
+"Can free: %@" = "Може звільнити: %@";
+"The most that comes free while one file stays." = "Щонайбільше, якщо один файл залишиться.";
+"Choose" = "Вибрати";
+"“%@” to the Trash" = "«%@» у Смітник";
+"At least one file of a group stays." = "Хоча б один файл групи залишається.";
+"The disk does not say what this file shares with others." = "Диск не повідомляє, що в цього файлу спільного з іншими.";
+"If only this one goes. Files that share blocks free them together." = "Якщо прибрати лише його. Файли зі спільними блоками звільняють їх разом.";
+"Not checked" = "Не перевірено";
+"To the Trash" = "У Смітник";
+"Stays" = "Залишається";
+"Changed %@" = "Змінено %@";
+"%@ name of one file|%@ names of one file, they go together" = "%@ ім’я одного файлу|%@ імені одного файлу, ідуть разом|%@ імен одного файлу, ідуть разом";
+"has a name outside the search too" = "має ім’я і поза пошуком";
+
 /* MapView.swift */
 "Map: size against time without use. The same things are in the list." = "Карта: розмір і час без діла. Ті самі речі є у списку.";
 "×%@ · Whole Map" = "×%@ · Уся карта";
@@ -110,6 +165,10 @@
 "Not put back" = "Не повернулося";
 "Everything is back." = "Усе на місці.";
 "Still in the Trash: %@." = "У Смітнику залишилося: %@.";
+"Stopped. What was not compared to the end is not shown." = "Зупинено. Те, що не порівняли до кінця, не показано.";
+"No file of these groups lies in “%@”, so they stay as they were: %@." = "У «%@» немає жодного файлу з цих груп, вони залишилися як були: %@.";
+"%@ in the Trash. How much emptying it frees is not known." = "%@ у Смітнику. Скільки звільнить його очищення, невідомо.";
+", and %@ more" = ", і ще %@";
 "The program %@ was not found." = "Програму %@ не знайдено.";
 "What is left could not be checked. Read the disk again." = "Не вдалося перевірити, що залишилося. Перевірте диск ще раз.";
 "Deleted: %@. Freed %@." = "Видалено: %@. Звільнилося %@.";
@@ -124,7 +183,6 @@
 "Jev did not answer. Try again later." = "Jev не відповів. Спробуйте пізніше.";
 "Added to the list: %@, %@." = "До списку додано: %@, %@.";
 "Personal among the marked: %@." = "Серед позначеного особисте: %@.";
-", and %@ more" = ", і ще %@";
 
 /* ScanHistoryView.swift */
 "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "Цю перевірку не збережено: її запис займає %@, а на всю історію відведено %@. Попередні перевірки на місці.";
@@ -177,12 +235,11 @@
 
 /* ThingsList.swift */
 "In the list · %@" = "У списку · %@";
-"Put Back" = "Повернути";
-"Put back from the Trash, ⌘Z" = "Повернути зі Смітника, ⌘Z";
 "Sort Out with %@" = "Розібрати з %@";
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Чат з агентом про ці речі, ⌘J. Надсилаються імена, папки, розміри й дати, не вміст.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Запитати Jev про незрозумілі папки: %@. Надсилаються імена, не вміст.";
 "What has changed on the disk between two scans, ⌘G" = "Що змінилося на диску між двома перевірками, ⌘G";
+"Find files with the same contents, ⌘D. Nothing is read before you start it." = "Знайти файли з однаковим вмістом, ⌘D. Доки ви не почнете, нічого не читається.";
 "Mark What Is Suggested: %@" = "Позначити запропоноване: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Позначить те, що агент пропонує прибрати. Особисте позначайте самі.";
 "Already back" = "Уже на місці";
@@ -190,7 +247,6 @@
 "View only" = "Лише перегляд";
 "Asking Jev…" = "Запитую Jev…";
 "Checking git…" = "Перевіряю git…";
-"to Trash" = "у Смітник";
 "delete" = "видалити";
 "%@ deletes it, past the Trash" = "Видалить %@, оминаючи Смітник";
 "%@ of %@" = "%@ із %@";
@@ -320,6 +376,35 @@
 "Its build cache has nothing to give back." = "У його кеші збірок нема чого звільняти.";
 "Its build cache can give back about %@." = "Його кеш збірок може звільнити близько %@.";
 
+/* Duplicates.swift */
+"%@ file is smaller than the limit|%@ files are smaller than the limit" = "%@ файл менший за поріг|%@ файли менші за поріг|%@ файлів менші за поріг";
+"%@ private or hidden place|%@ private or hidden places" = "%@ приватне або приховане місце|%@ приватні або приховані місця|%@ приватних або прихованих місць";
+"%@ build, cache or folder of packages|%@ builds, caches and folders of packages" = "%@ збірка, кеш або папка пакунків|%@ збірки, кеші й папки пакунків|%@ збірок, кешів і папок пакунків";
+"%@ place with programs or their data|%@ places with programs or their data" = "%@ місце з програмами або їхніми даними|%@ місця з програмами або їхніми даними|%@ місць із програмами або їхніми даними";
+"%@ folder that opens as one document|%@ folders that open as one document" = "%@ папка, що відкривається як документ|%@ папки, що відкриваються як документ|%@ папок, що відкриваються як документ";
+"%@ link, never followed|%@ links, never followed" = "%@ посилання, за ним не ходимо|%@ посилання, за ними не ходимо|%@ посилань, за ними не ходимо";
+"%@ folder on another disk|%@ folders on another disk" = "%@ папка на іншому диску|%@ папки на іншому диску|%@ папок на іншому диску";
+"%@ item is only in the cloud and was not downloaded|%@ items are only in the cloud and were not downloaded" = "%@ об’єкт лише в хмарі, не завантажували|%@ об’єкти лише в хмарі, не завантажували|%@ об’єктів лише в хмарі, не завантажували";
+"%@ file is kept by git|%@ files are kept by git" = "%@ файл зберігається в git|%@ файли зберігаються в git|%@ файлів зберігаються в git";
+"%@ file lies in a repository that git could not check|%@ files lie in repositories that git could not check" = "%@ файл у репозиторії, який git не зміг перевірити|%@ файли в репозиторіях, які git не зміг перевірити|%@ файлів у репозиторіях, які git не зміг перевірити";
+"%@ file changed meanwhile|%@ files changed meanwhile" = "%@ файл змінився за цей час|%@ файли змінилися за цей час|%@ файлів змінилися за цей час";
+"%@ file was replaced by another one meanwhile|%@ files were replaced by others meanwhile" = "%@ файл за цей час замінили іншим|%@ файли за цей час замінили іншими|%@ файлів за цей час замінили іншими";
+"%@ file or folder disappeared meanwhile|%@ files and folders disappeared meanwhile" = "%@ файл або папка за цей час зникли|%@ файли й папки за цей час зникли|%@ файлів і папок за цей час зникли";
+"%@ file or folder could not be read|%@ files and folders could not be read" = "%@ файл або папку не вдалося прочитати|%@ файли й папки не вдалося прочитати|%@ файлів і папок не вдалося прочитати";
+"Ahti does not touch this folder" = "Цю папку Ahti не чіпає";
+"The path leads through a link" = "Шлях веде через посилання";
+"Its contents are only in the cloud now" = "Вміст тепер лише в хмарі";
+"git keeps this file" = "Цей файл зберігається в git";
+"git could not check this" = "git не зміг це перевірити";
+"Changed since the search" = "Змінився після пошуку";
+"Another file stands in its place" = "На його місці інший файл";
+"not known" = "невідомо";
+"File" = "Файл";
+"An equal file stays." = "Такий самий файл залишається.";
+"No other copy would stay" = "Іншої копії не залишилося б";
+"The copy that stays, “%@”, did not pass the check" = "Копія, що залишається, «%@», не пройшла перевірку";
+"The contents are no longer the same" = "Вміст більше не однаковий";
+
 /* Git.swift */
 "git does not keep this" = "git це не зберігає";
 "not committed: " = "не закомічено: ";
@@ -364,12 +449,10 @@
 "everything is saved" = "усе збережено";
 "not everything is saved in %@%@" = "не все збережено в %@%@";
 "git not found, it cannot be checked" = "git не знайдено, перевірити нічим";
-"git could not check this" = "git не зміг це перевірити";
 "the main repository is gone, it cannot be checked" = "основний репозиторій зник, перевірити нічим";
 
 /* Inside.swift */
 "Folder" = "Папка";
-"File" = "Файл";
 "Downloaded packages" = "Завантажені пакети";
 "npx programs" = "Програми npx";
 "npm logs" = "Журнали npm";
@@ -386,10 +469,8 @@
 
 /* Named.swift */
 "Unclear path" = "Незрозумілий шлях";
-"Ahti does not touch this folder" = "Цю папку Ahti не чіпає";
 "Not found" = "Не знайдено";
 "This is a link" = "Це посилання";
-"The path leads through a link" = "Шлях веде через посилання";
 "The files are lost if there are no other copies." = "Файли зникнуть, якщо інших копій немає.";
 
 /* Removal.swift */
@@ -413,8 +494,6 @@
 "%@ app is marked. You can install it again.|%@ apps are marked. You can install them again." = "Позначено %@ програму. Її можна встановити знову.|Позначено %@ програми. Їх можна встановити знову.|Позначено %@ програм. Їх можна встановити знову.";
 "All of it comes back by itself: it downloads or builds again." = "Усе це повернеться саме: завантажиться або збереться знову.";
 "It is deleted for good, and the next builds take longer." = "Кеш видалиться назавжди, і наступні збірки триватимуть довше.";
-"Nothing marked" = "Нічого не позначено";
-"Marked %@ of %@" = "Позначено %@ із %@";
 "Docker's estimate. The space comes free on Docker's disk; the Mac gets it when that disk shrinks." = "Це оцінка Docker. Місце звільниться на диску Docker, а Mac отримає його, коли цей диск зменшиться.";
 "Counting what comes free…" = "Рахую, скільки звільниться…";
 "Comes free when you empty the Trash." = "Звільниться, коли ви очистите Смітник.";
