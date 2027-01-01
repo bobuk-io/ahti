@@ -43,6 +43,7 @@
 "Whole Map" = "Вся карта";
 "Find Duplicates" = "Найти одинаковые";
 "Applications" = "Программы";
+"CPU and Memory" = "Процессор и память";
 "Go" = "Переход";
 "Into Folder" = "Внутрь папки";
 "Up" = "Наверх";
@@ -126,9 +127,9 @@
 "Move to Trash Anyway" = "Всё равно убрать в Корзину";
 "Unmark Them" = "Снять с них отметки";
 "And %@ more." = "И ещё %@.";
+"to the map" = "к карте";
 "remove…" = "удалить…";
 "put back" = "вернуть";
-"to the map" = "к карте";
 "to Trash" = "в Корзину";
 "wheel" = "колесо";
 "zoom" = "масштаб";
@@ -143,6 +144,7 @@
 "Everything big by its size and age, ⌘1" = "Всё большое по размеру и давности, ⌘1";
 "Find files with the same contents, ⌘D. Nothing is read before you start it." = "Найти файлы с одинаковым содержимым, ⌘D. Пока вы не начнёте, ничего не читается.";
 "Remove apps and what they have left in your Library, ⌘U" = "Удалить программы и то, что они хранят в вашей Библиотеке, ⌘U";
+"What the running processes take right now, ⌘P" = "Что сейчас занимают запущенные процессы, ⌘P";
 "Bigger than" = "Больше";
 "and not used for" = "и не трогали";
 "Any time" = "Любой срок";
@@ -259,6 +261,24 @@
 "Jev did not answer. Try again later." = "Jev не ответил. Попробуйте позже.";
 "Added to the list: %@, %@." = "В список добавлено: %@, %@.";
 "Personal among the marked: %@." = "Среди отмеченного личное: %@.";
+
+/* ProcessesView.swift */
+"macOS gave no list of processes (error %@)." = "macOS не дала список процессов (ошибка %@).";
+"CPU" = "ЦП";
+"RSS" = "RSS";
+"Sort by CPU, highest first" = "Сортировать по процессору, сначала больше";
+"Sort by resident memory (RSS), highest first" = "Сортировать по резидентной памяти (RSS), сначала больше";
+"No measurement" = "Нет измерения";
+"The old numbers are hidden. Ahti tries again in about two seconds." = "Старые числа скрыты. Ahti попробует снова примерно через две секунды.";
+"Reading the processes…" = "Читаю процессы…";
+"No process has such a name" = "Нет процесса с таким именем";
+"Processes · %@" = "Процессы · %@";
+"Processes" = "Процессы";
+"Measured at %@" = "Измерено в %@";
+"First measurement at %@. CPU comes with the next one." = "Первое измерение в %@. Процессор будет в следующем.";
+"CPU: 100% is one core that is busy all the time, so a process with several threads can show more." = "ЦП: 100% — это одно ядро, занятое всё время, поэтому процесс с несколькими потоками может показать больше.";
+"RSS is resident memory. Processes share a part of it, so these numbers do not add up to the memory in use." = "RSS — резидентная память. Часть её у процессов общая, поэтому сумма этих чисел не равна занятой памяти.";
+"macOS does not show Ahti the numbers of %@ process. Mostly these are processes of the system and of other users.|macOS does not show Ahti the numbers of %@ processes. Mostly these are processes of the system and of other users." = "macOS не показывает Ahti числа %@ процесса. В основном это процессы системы и других пользователей.|macOS не показывает Ahti числа %@ процессов. В основном это процессы системы и других пользователей.|macOS не показывает Ahti числа %@ процессов. В основном это процессы системы и других пользователей.";
 
 /* ScanHistoryView.swift */
 "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "Эта проверка не сохранена: её запись занимает %@, а на всю историю отведено %@. Прежние проверки на месте.";
@@ -584,6 +604,10 @@
 "Unclear path" = "Непонятный путь";
 "Not found" = "Не найдено";
 "The files are lost if there are no other copies." = "Файлы пропадут, если других копий нет.";
+
+/* ProcessUsage.swift */
+"Name not available" = "Имя недоступно";
+"Not available" = "Недоступно";
 
 /* Removal.swift */
 "Only its own program removes this" = "Это убирает только своя программа";

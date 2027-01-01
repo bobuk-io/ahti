@@ -1,7 +1,8 @@
-# Try Ahti: remove an app
+# Try Ahti: remove an app, and look at CPU and memory
 
 Ahti is a Mac app that shows what takes space and moves it to the Trash. This guide shows its
-Applications mode on made-up apps. Your own apps, files and Homebrew are not used.
+Applications mode on made-up apps, and its CPU and Memory mode. Your own apps, files and Homebrew are not used. CPU and Memory has no
+made-up data: it shows the processes that really run on this Mac. It only reads them, and only on the screen.
 
 `ran` means that the command was run while this guide was written. `not run` means that it was not.
 
@@ -99,7 +100,17 @@ rm -rf "$D"
 cat "$D/brew.log"
 ```
 
-10. Press **Map** or Command-1 to go back to the map. It is empty: the made-up files are too small for it.
+10. Press **CPU and Memory**, or Command-P. First every line of your own says "Measuring…"; about two seconds later it has a CPU number.
+11. Make one core busy from the terminal (`ran`), and type `yes` in the search field:
+
+```sh
+yes > /dev/null & YES=$!
+```
+
+12. Press **RSS** above its column, then **CPU** again. End the busy process (`ran`): `kill "$YES"`. Its line goes with the next
+    measurement.
+13. Minimize the window and bring it back. The table begins anew with "Measuring…".
+14. Press **Map** or Command-1 to go back to the map. It is empty: the made-up files are too small for it.
 
 ## 3. What to expect
 
@@ -107,6 +118,8 @@ cat "$D/brew.log"
 - In step 8 the app is deleted and is not in the Trash. The file `brew.log` has one line:
   `uninstall --cask from-homebrew`. There is no `--zap`.
 - In step 7 nothing can be removed: two casks claim the app, and Ahti does not guess.
+- In step 11 `yes` shows about 100%: that is one busy core. Processes of the system, such as `launchd`, say "Not available" and not zero;
+  the line under the table counts them.
 - While a question is on the screen, Return and Esc both mean Cancel.
 
 Limits:

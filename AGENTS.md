@@ -29,11 +29,15 @@
   this Mac (`Docker.isKnown`), again right before a prune. The only command that changes anything there is `docker builder prune`.
   Tests use `FakeDocker`, never a real one.
 - `Model.mode` says what the window shows, and every action looks at it first: what acts on the map does nothing while the map is
-  hidden. A new mode is a case of `Model.Mode`, with its title in `ContentView` and its branch in `removeMarked`, `readAgain` and `shownItem`.
+  hidden. A new mode is a case of `Model.Mode`, with its title in `ContentView` and its branch in `removeMarked`, `readAgain` and `shownItem`. `Model.canShow` says which one may be chosen now.
 - `Applications` reads the apps and their files and changes nothing. What is unknown (running, other copies, Homebrew) is a no,
   never a guess. The app goes first, then each chosen file, and each is checked again. `Rules.mayRemoveWithApp` opens places only
   for the files of that app; `mayRemove` stays as strict as it is. An app of Homebrew goes only through `Tool.brew` and
   `Remover.uninstall`, never to the Trash. Tests use a fake `brew` and made-up running programs, never the real ones.
+- CPU and Memory: `ProcessUsage.swift` counts and sorts, `ProcessMonitor` reads about every two seconds while `isChosen` (the mode) and
+  `isSeen` (the window, from `AppDelegate`) are both true, and `MacProcesses` asks macOS. Each start and each failure begins with no
+  baseline; a process is its PID with its start. What macOS does not say is nil and a word, never zero, and there is no sum of RSS.
+  Nothing else may read, save or send the list, and nothing there ends a process. Tests use `FakeProcesses`, never the real list.
 - What Grew: `Snapshot`, `Growth` and `ScanHistory` (`ScanHistory.swift`) keep finished scans and compare them; `WhatGrew` in the
   app holds the pair on the screen. A path has an exact size, is not there, is under a limit, was not read or was not looked
   at (`Growth.Size`), and only the first two make "new" or "gone": never turn a missing answer into zero. What the walk skips or

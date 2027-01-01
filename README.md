@@ -87,7 +87,7 @@ things first, those outside the corner; zoom in to see them, or point at a dot t
 | Cmd-J | Sort things out with an agent |
 | Cmd-R, Cmd-Shift-R | Read the disk again, show in Finder |
 | Cmd-G | What has grown between two scans |
-| Cmd-1, Cmd-D, Cmd-U | The map, files with the same contents, apps |
+| Cmd-1, Cmd-D, Cmd-U, Cmd-P | The map, files with the same contents, apps, CPU and memory |
 
 Every file or folder of 200 MB or more is on the map. The four colours say what a removal costs: green comes back by
 itself, blue is a program, orange is personal, grey is unclear.
@@ -188,6 +188,25 @@ program could still change a file; the Trash keeps what was moved.
 
 Similar photos, whole folders and replacing copies with clones are not a part of it.
 
+## CPU and Memory
+
+**CPU and Memory** (Cmd-P, or the button at the top) shows what the running processes take right now: name, PID, CPU and resident
+memory (RSS). Search by name; press **CPU** or **RSS** above a column to put the highest first. It is only to look at: Ahti ends
+no process and frees no memory. It works while the disk is still being read.
+
+- **CPU** is the processor time a process has used between two measurements, divided by the time that has really passed. **100% is
+  one core that is busy all the time**, so a process with several threads can show more, up to 100% for every core of the Mac. One
+  measurement says nothing about now: a process that has just been seen for the first time says "Measuring…" until the next one.
+- **RSS** is the part of a process that lies in memory at this moment, in the decimal units of Finder. Processes share libraries and
+  other pages, and each of them counts the shared part as its own; compressed and swapped memory is not in it. So the numbers
+  **do not add up to the memory in use**, and Ahti shows no sum. Activity Monitor shows another measure by default.
+- **Not available** is not zero. macOS tells an ordinary app the numbers only of your own processes; those of the system and of
+  other users are in the list by name, and the line under the table says how many they are.
+- **When it measures**: about every two seconds, only while this mode is open and the window can be seen. In another mode, or with
+  the window closed, minimized, hidden or wholly covered, it stops at once and forgets the numbers, and then begins anew. The time of
+  the measurement stands above the table. When macOS gives no answer, the old numbers go and Ahti says so. A PID that macOS has
+  given to another process counts as a new process.
+
 ## What it does not do
 
 - **It deletes nothing by itself.** Things go to the Trash, and only when you press the button. A few parts can only be
@@ -237,7 +256,13 @@ Ahti has no account, no analytics and no server. By itself it sends nothing. The
 duplicates reads. In Applications Ahti reads the descriptions of the apps (`Info.plist`), the marks that macOS puts on containers,
 the records of Homebrew and the list of running programs, never your documents. That list goes to no agent, no history and not to
 Jev. `brew` starts only after your yes, without its analytics and its update of itself; what the cask of an app does when it
-is uninstalled is up to that cask. The network is used only on your click: the chat
+is uninstalled is up to that cask.
+
+CPU and Memory reads the names, PIDs, processor time and resident memory of the running processes, and never what is in them or
+how they were started. The last two measurements are in memory only while the table is on the screen. They are not saved, not in the
+scan history and in no log, and they go to no agent, not to Jev and to no service.
+
+The network is used only on your click: the chat
 agent through your account with it, Jev, and "Check with the git Server" (`git ls-remote`). The Jev key is kept in
 Keychain. See [SECURITY.md](SECURITY.md).
 

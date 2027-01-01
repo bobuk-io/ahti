@@ -6,6 +6,53 @@ import BobukUI
 import Foundation
 import Testing
 
+/// Made-up processes, and a clock that moves only when the test says so.
+final class FakeProcesses: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time = Duration.seconds(1000), answer: Result<[ProcessReading], ProcessFailure> = .success([]), asked = 0
+    private var sleepers: [Int: CheckedContinuation<Void, any Error>] = [:], awake: Set<Int> = [], next = 0
+    /// While it is there, a reading waits for it.
+    private var gate: DispatchSemaphore?
+
+    var reads: Int { lock.withLock { asked } }
+    var sleeping: Int { lock.withLock { sleepers.count } }
+    func say(_ new: Result<[ProcessReading], ProcessFailure>) { lock.withLock { answer = new } }
+    func hold() -> DispatchSemaphore { let g = DispatchSemaphore(value: 0); lock.withLock { gate = g }; return g }
+    func letGo() { lock.withLock { gate = nil } }
+    /// Time passes, and who slept wakes up.
+    func pass(_ by: Duration = .seconds(2)) {
+        let all = lock.withLock { time += by; defer { sleepers = [:] }; return sleepers.values }
+        for s in all { s.resume() }
+    }
+
+    @MainActor func monitor() -> ProcessMonitor { ProcessMonitor(clock: clock) { [self] _ in
+        let (got, gate) = lock.withLock { asked += 1; return (answer, self.gate) }
+        gate?.wait()
+        return got
+    } }
+
+    private var clock: ProcessClock {
+        ProcessClock(now: { [self] in lock.withLock { time } }, date: { Date(timeIntervalSince1970: 1_795_000_000) }, sleep: { [self] _ in
+            let n = lock.withLock { next += 1; return next }
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { go in
+                    if lock.withLock({ if awake.contains(n) { return true }; sleepers[n] = go; return false }) { go.resume(throwing: CancellationError()) }
+                }
+            } onCancel: { lock.withLock { awake.insert(n); return sleepers.removeValue(forKey: n) }?.resume(throwing: CancellationError()) }
+        })
+    }
+
+    static func process(_ pid: Int32, _ name: String?, _ worked: Double?, _ rss: UInt64?) -> ProcessReading {
+        ProcessReading(id: ProcessIdentity(pid: pid, started: UInt64(pid)), name: name, worked: worked.map { .seconds($0) }, rss: rss)
+    }
+}
+
+/// Waits for what another thread brings, five seconds at most.
+@MainActor func until(_ what: () -> Bool, _ place: SourceLocation = #_sourceLocation) async throws {
+    for _ in 0..<5000 where !what() { try await Task.sleep(for: .milliseconds(1)) }
+    try #require(what(), sourceLocation: place)
+}
+
 /// One after another: they share the main thread, and one of them measures it.
 @Suite(.serialized) enum OnTheMainThread {}
 
@@ -151,7 +198,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
     }
 
     @Test func scanHistorySelection() async throws {
-        let h = try Home(), m = model(h), g = m.history, big = "Library/Caches/com.acme.vanished/x"
+        let h = try Home(), fake = FakeProcesses(), m = Model(places: h.places, remover: h.remover, key: { "" }, processes: fake.monitor()), g = m.history, big = "Library/Caches/com.acme.vanished/x"
         g.refresh(); await g.done()
         #expect(g.isKnown && g.saved.isEmpty && g.growth == nil)
         try h.file(big, 210_000_000)
@@ -206,6 +253,12 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         for n in ["pair-one", "pair-two"] { try h.write("Documents/\(n)", Data(("MARK-5d2e-contents " + String(repeating: "z", count: 70_000)).utf8)) }
         m.duplicates.limit = "0.01"; await m.findDuplicates(); m.keep(.oldest)
         #expect(m.duplicates.choice.groups.map(\.files.count) == [2] && m.duplicates.choice.marked.count == 1)
+        // Nor of what runs, while its table is on the screen.
+        fake.say(.success([FakeProcesses.process(4242, "MARK-5d2e-process", 1, 1_000_000)]))
+        m.show(.processes); m.processes.isSeen = true
+        try await until { m.processes.list?.count == 1 }
+        await m.scan(); await m.learned()
+        for name in try FileManager.default.contentsOfDirectory(atPath: h.places.history.path) { #expect(try Data(contentsOf: h.places.history.appendingPathComponent(name)).range(of: Data("5d2e-process".utf8)) == nil) }
         await adviser.look()
         chat.draft = "What can go?"; chat.send()
         for _ in 0..<1500 where chat.phase != .ready || chat.messages.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
@@ -268,8 +321,8 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
     }
 
     /// The model with the made-up apps read.
-    func withApps(_ h: Home, running: @escaping @Sendable () -> [Running]? = { [] }) async -> Model {
-        let m = Model(places: h.appPlaces, remover: Remover(places: h.appPlaces, trash: h.remover.trash), key: { "" }, mac: Mac(appName: { _ in nil }, runs: { _ in false }, running: running, copies: { _ in [] }))
+    func withApps(_ h: Home, running: @escaping @Sendable () -> [Running]? = { [] }, processes: ProcessMonitor? = nil) async -> Model {
+        let m = Model(places: h.appPlaces, remover: Remover(places: h.appPlaces, trash: h.remover.trash), key: { "" }, mac: Mac(appName: { _ in nil }, runs: { _ in false }, running: running, copies: { _ in [] }), processes: processes)
         m.show(.applications)
         await m.applicationsRead()
         return m
@@ -343,7 +396,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         _ = NSApplication.shared
         let h = try Home(), path = try h.app("apps/Tool.app", "com.acme.tool")
         try h.file("Library/Caches/tool/x"); try h.file("Library/Caches/tool/old/y")
-        let m = await withApps(h)
+        let fake = FakeProcesses(), m = await withApps(h, processes: fake.monitor())
         let suite = "io.bobuk.ahti.test5", defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let app = AppDelegate(model: m, theme: ThemeStore(defaults: defaults, appliesToApplication: false), adviser: Adviser(model: m, preferences: AgentChatPreferences(defaults: defaults), folder: h.dir.url) { throw CancellationError() })
@@ -371,6 +424,101 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         m.up(); m.up()
         #expect(m.mode == .map && m.level.items.count == 1 && app.validateMenuItem(sweep) && sweep.title == "Move to Trash")
         #expect(app.validateMenuItem(try item(#selector(AppDelegate.goIn))))
+        // The processes: nothing there removes, puts back, reads the disk or has a place in Finder.
+        await m.sweep()
+        let back = try item(#selector(AppDelegate.putBack)), runs = try item(#selector(AppDelegate.showProcesses))
+        #expect(m.swept.count == 1 && app.validateMenuItem(back) && app.validateMenuItem(runs) && runs.keyEquivalent == "p")
+        app.isSeen = { _ in true }
+        // A question about the map is still open: the map stays.
+        m.warning = .init(lines: [], ids: []); m.show(.processes)
+        #expect(m.mode == .map && !app.validateMenuItem(runs))
+        m.warning = nil; m.show(.processes)
+        #expect(m.processes.poll == nil && runs.state == .off && app.validateMenuItem(runs) && runs.state == .on)
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        #expect(m.processes.poll != nil)
+        for action in map + [#selector(AppDelegate.sweep), #selector(AppDelegate.putBack), #selector(AppDelegate.scan), #selector(AppDelegate.reveal)] {
+            #expect(!app.validateMenuItem(try item(action)), "\(action)")
+            app.perform(action)
+        }
+        try await until { fake.sleeping == 1 && window.title == "CPU and Memory" }
+        #expect(!m.level.lens.isClose && m.showsList && m.swept.count == 1 && m.isIdle && m.canGoBack && !h.exists("Library/Caches/tool/x"))
+        // A window that closes still counts as visible for macOS.
+        app.map.onClose = nil  // It ends the program, and the tests with it.
+        NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window)
+        #expect(m.processes.poll == nil)
+        app.perform(#selector(AppDelegate.goUp))
+        #expect(m.mode == .map && app.validateMenuItem(back))
+    }
+
+    /// From the first look to the last: what is read, when, and what is left after it.
+    @Test func processesAreReadOnlyWhileTheyAreSeen() async throws {
+        let h = try Home(), fake = FakeProcesses(), m = Model(places: h.places, remover: h.remover, key: { "" }, processes: fake.monitor()), p = m.processes
+        func works(_ seconds: Double) { fake.say(.success([FakeProcesses.process(7, "busy", seconds, 5_000_000)])) }
+        // Neither the mode alone nor the window alone is enough.
+        works(10)
+        p.isSeen = true; #expect(p.poll == nil)
+        p.isSeen = false; m.show(.processes); #expect(p.poll == nil && fake.reads == 0)
+        p.isSeen = true
+        try await until { fake.sleeping == 1 }
+        #expect(p.list?.map(\.cpu) == [.first] && p.date != nil)
+        works(13); fake.pass()
+        try await until { fake.reads == 2 && fake.sleeping == 1 }
+        #expect(p.list?.map(\.cpu) == [.percent(150)])
+        // A failure hides the old numbers, and the next answer begins anew.
+        fake.say(.failure(ProcessFailure(code: 12))); fake.pass()
+        try await until { fake.reads == 3 && fake.sleeping == 1 }
+        #expect(p.list == nil && p.date == nil && p.failure?.code == 12)
+        works(14); fake.pass()
+        try await until { fake.reads == 4 && fake.sleeping == 1 }
+        #expect(p.list?.map(\.cpu) == [.first] && p.failure == nil)
+        // A hidden window, and then another mode: the task ends, nobody sleeps, and nothing old stays.
+        for leave in [{ p.isSeen = false }, { m.up() }] {
+            let task = try #require(p.poll), reads = fake.reads
+            leave()
+            #expect(p.poll == nil && p.list == nil && p.date == nil)
+            await task.value
+            fake.pass(.seconds(60))
+            #expect(fake.sleeping == 0 && fake.reads == reads)
+            m.show(.processes); p.isSeen = true
+            try await until { fake.sleeping == 1 }
+            #expect(fake.reads == reads + 1 && p.list?.map(\.cpu) == [.first])
+        }
+        // An answer that comes after the person has left is nobody's, also when they are back already.
+        let gate = fake.hold(); fake.pass()
+        try await until { fake.reads == 7 }
+        let late = try #require(p.poll)
+        m.show(.map); fake.letGo(); works(99); m.show(.processes)
+        try await until { fake.sleeping == 1 }
+        let list = p.list
+        gate.signal(); await late.value
+        #expect(p.list == list && list?.map(\.cpu) == [.first] && fake.sleeping == 1)
+        p.stop()
+    }
+
+    @Test func processesDoNotWaitForTheDisk() async throws {
+        let h = try Home(), fake = FakeProcesses(), m = Model(places: h.places, remover: h.remover, key: { "" }, processes: fake.monitor()), gate = DispatchSemaphore(value: 0)
+        m.scanner = { gate.wait(); return AhtiCore.scan($0, progress: $1) }
+        fake.say(.success([FakeProcesses.process(7, "busy", 1, 5_000_000)]))
+        m.processes.isSeen = true
+        async let reading: Void = m.scan()
+        try await until { m.busy == .scan }
+        #expect(!m.canShow(.duplicates) && !m.canShow(.applications))
+        m.show(.processes)
+        for n in 1...3 { try await until { fake.reads == n && fake.sleeping == 1 }; fake.pass() }
+        #expect(m.busy == .scan && !m.scanned && m.processes.list?.count == 1)
+        // And back to the map, where the reading goes on.
+        m.up()
+        #expect(m.mode == .map && m.busy == .scan)
+        gate.signal(); await reading; await m.learned()
+        #expect(m.scanned && m.isIdle)
+    }
+
+    /// The one real process that is read here is this test. The ticks of Apple silicon are no nanoseconds.
+    @Test func macOSTellsTheTimeOfThisTest() throws {
+        func spent() -> Duration { var u = rusage(); getrusage(RUSAGE_SELF, &u); return .seconds(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + .microseconds(Int64(u.ru_utime.tv_usec + u.ru_stime.tv_usec)) }
+        let low = spent(), it = try MacProcesses.usage(of: getpid()).get(), high = spent(), worked = try #require(it.worked)
+        #expect(worked > low - .milliseconds(50) && worked < high + .milliseconds(50) && it.rss ?? 0 > 1_000_000 && it.name?.isEmpty == false)
+        #expect(abs(Double(it.id.started) / 1e6 - Date.now.timeIntervalSince1970) < 86_400)
     }
 
     /// A fake brew only: it gets exactly one cask, after its own question and a new look at who owns the app.

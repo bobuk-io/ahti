@@ -7,9 +7,12 @@
 - Chrome: BobukKit. `ChromeWindow` with the accent line and strip (up, read again), theme tokens for
   every surface, `QuietButtonStyle`, `MonoLabel` over cards, `ShortcutFooter` with the gear, Settings
   in `ThemedSection`s, the kit's agent chat. Theme and appearance as in the other apps, amber first.
-- Modes: Map, Duplicates and Applications stand as three buttons at the top of the window, in every mode. Applications has the list on
+- Modes: Map, Duplicates, Applications and CPU and Memory stand as four buttons at the top of the window, in every mode. Applications has the list on
   the left and one app on the right; its question takes the place of the app, so the list stays in sight. Cancel is the prominent
   button and the one for Return; the button that deletes is outlined in red.
+- CPU and Memory is one table over the whole width, the highest first; the two buttons above the number columns choose the order. A
+  missing number is a word in the grey of secondary text, never a zero. The time of the measurement stands above the numbers and what
+  they mean stands below, always in sight. While the disk is read, only this mode and the map can be chosen.
 - Colour: amber is the rule, the selection and the one button that acts. The four kinds keep fixed
   colours in every theme (green comes back by itself, blue program, orange personal, grey unclear),
   and the list says the kind in words, so colour is never the only sign.

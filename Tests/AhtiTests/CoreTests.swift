@@ -1043,3 +1043,51 @@ extension Home {
         print("BENCH duplicates: \(took), read \(p.count.read) bytes in \(w.reads.count) pieces, largest \(w.reads.map(\.count).max()!), room for contents \(DuplicateSearch.room), stopped after \(latency)")
     }
 }
+
+/// Made-up processes only.
+@Suite struct ProcessUsageTests {
+    func reading(_ pid: Int32, _ name: String? = "tool", started: UInt64 = 1, worked: Double?, rss: UInt64? = 1_000_000) -> ProcessReading {
+        ProcessReading(id: ProcessIdentity(pid: pid, started: started), name: name, worked: worked.map { .seconds($0) }, rss: rss)
+    }
+
+    /// Processor time by the time that has really passed, never by the two seconds that were asked for.
+    @Test(arguments: [
+        (10.0, 12.0, 2.0, ProcessUsage.CPU.percent(100)), (10, 10.5, 2, .percent(25)), (10, 10, 2, .percent(0)),
+        (10, 18, 2, .percent(400)), (10, 14, 8, .percent(50)),
+        // Nothing to compare with, nothing said, a counter that went back, and a clock that stood still.
+        (nil, 12, 2, .first), (10, nil, 2, .unavailable), (nil, nil, 2, .unavailable), (10, 9, 2, .unavailable), (10, 12, 0, .unavailable),
+    ] as [(Double?, Double?, Double, ProcessUsage.CPU)])
+    func processorTimeOfAnInterval(before: Double?, now: Double?, elapsed: Double, cpu: ProcessUsage.CPU) {
+        let a = ProcessSnapshot(at: .seconds(100), readings: [reading(7, worked: before)]), b = ProcessSnapshot(at: .seconds(100 + elapsed), readings: [reading(7, worked: now)])
+        #expect(b.usage(since: a).map(\.cpu) == [cpu])
+    }
+
+    @Test func aNumberThatPassesOnAndAProcessThatEnds() {
+        let first = ProcessSnapshot(at: .zero, readings: [reading(7, "old", started: 1, worked: 50), reading(8, "gone", worked: 3), reading(9, "stays", worked: 1)])
+        #expect(first.usage(since: nil).map(\.cpu) == [.first, .first, .first])
+        // The new owner of number 7 has worked longer than the old one: only its start tells them apart.
+        let next = ProcessSnapshot(at: .seconds(2), readings: [reading(7, "new", started: 2, worked: 60), reading(9, "stays", worked: 2)]).usage(since: first)
+        #expect(next.map(\.name) == ["new", "stays"] && next.map(\.cpu) == [.first, .percent(50)])
+    }
+
+    @Test func searchAndOrder() {
+        func line(_ pid: Int32, _ name: String?, _ cpu: ProcessUsage.CPU, _ rss: UInt64?) -> ProcessUsage { ProcessUsage(id: ProcessIdentity(pid: pid, started: 1), name: name, cpu: cpu, rss: rss) }
+        let all = [line(1, "launchd", .unavailable, nil), line(2, "Safari", .percent(3), 900), line(3, "swift-build", .percent(310), 400), line(4, "fresh", .first, 2_000), line(6, "safari helper", .percent(3), 900), line(5, "Safari", .percent(3), 900), line(7, nil, .unavailable, 0)]
+        func pids(_ list: [ProcessUsage]) -> [Int32] { list.map(\.id.pid) }
+        // What is not known stands at the end and below a real zero; equal ones go by name and number.
+        #expect(pids(ProcessOrder.cpu.sorted(all)) == [3, 2, 5, 6, 4, 1, 7] && pids(ProcessOrder.cpu.sorted(all.reversed())) == [3, 2, 5, 6, 4, 1, 7])
+        #expect(pids(ProcessOrder.rss.sorted(all)) == [4, 2, 5, 6, 3, 7, 1])
+        #expect(pids(ProcessUsage.search(all, "safari")) == [2, 6, 5] && ProcessUsage.search(all, "").count == 7 && ProcessUsage.search(all, "no such thing").isEmpty)
+    }
+
+    /// Bytes inside, a unit outside, and a word where there is no number.
+    @Test func wordsOfALine() {
+        let id = ProcessIdentity(pid: 1, started: 1)
+        let known = ProcessUsage(id: id, name: "a", cpu: .percent(0), rss: 1_536_000_000), dark = ProcessUsage(id: id, name: nil, cpu: .unavailable, rss: nil)
+        #expect(known.rss == 1_536_000_000 && known.rssText == Amount.size(1_536_000_000) && !known.isPartial && dark.isPartial)
+        #expect(ProcessUsage.percent(1234.56, Locale(identifier: "en")) == "1234.6%" && ProcessUsage.percent(0, Locale(identifier: "en")) == "0.0%")
+        guard AppLanguage.code == "en" else { return }
+        #expect(known.rssText == "1.5 GB" && known.cpuText == "0.0%")
+        #expect([dark.nameText, dark.cpuText, dark.rssText] == ["Name not available", "Not available", "Not available"] && ProcessUsage(id: id, name: "a", cpu: .first, rss: 0).cpuText == "Measuring…")
+    }
+}

@@ -310,6 +310,50 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: brewed) && h.exists("Library/Preferences/com.acme.copperline.plist"))
     }
 
+    /// Made-up processes: before the first answer, the first one, a full table, a search, and a failure. The words are checked
+    /// with no folder for pictures too.
+    @Test func previewOfProcesses() async throws {
+        let out = ProcessInfo.processInfo.environment["BOBUKKIT_PREVIEW_DIR"], isEnglish = AppLanguage.code == "en"
+        let h = try Home(), fake = FakeProcesses(), m = Model(places: h.places, remover: h.remover, key: { "" }, processes: fake.monitor()), p = m.processes
+        func see(_ name: String, _ words: [String], absent: [String] = [], _ size: CGSize = CGSize(width: 1180, height: 780), dark: Bool = false, scale: Double = 1) async throws {
+            if let out { try await draw(m, out, "processes-" + name, size, dark: dark, scale: scale, wait: 350) }
+            guard isEnglish else { return }
+            // The rows scroll, so they are read apart.
+            let said = try await spoken(ContentView(model: m, theme: theme(dark)), size) + spoken(VStack { ForEach(p.shown) { ProcessRow(process: $0) } }.environment(\.tokens, theme(dark).tokens), CGSize(width: 700, height: 1400))
+            for w in words { #expect(said.contains { $0.contains(w) }, "\(name): \(w)") }
+            for w in absent { #expect(!said.contains { $0.contains(w) }, "\(name): \(w)") }
+        }
+        let narrow = CGSize(width: 860, height: 560), long = "com.acme.tidepool-studio.background-rendering-service.helper (Renderer, second window)"
+        func list(_ step: Double) -> [ProcessReading] {
+            let all: [(String?, Double?, UInt64?)] = [("Tidepool Studio", 0.62, 1_840_000_000), ("swift-frontend", 7.49, 962_000_000), (long, 0.03, 412_000_000), ("launchd", nil, nil), ("WindowServer", nil, nil), (nil, nil, nil), ("Lantern", 0, 96_000_000), ("zsh", 0, 2_300_000), ("Copperline Helper", 1.999, 7_300_000), ("half-known", 0.2, nil)]
+            return all.enumerated().map { n, it in FakeProcesses.process(Int32(n == 0 ? 99_998 : 310 + n * 37), it.0, it.1.map { 100 + $0 * step }, it.2) }
+        }
+        m.show(.processes)
+        try await see("waiting", ["Map", "Duplicates", "Applications", "CPU and Memory", "Reading the processes…"])
+        fake.say(.success(list(0))); p.isSeen = true
+        try await until { fake.sleeping == 1 }
+        try await see("first", ["Search by name", "First measurement at", "CPU comes with the next one.", "CPU Measuring…, RSS 1.8 GB"])
+        // Somebody new has come meanwhile.
+        fake.say(.success(list(1) + [FakeProcesses.process(70_001, "just-started", 0.4, 31_000_000)])); fake.pass()
+        try await until { fake.reads == 2 && fake.sleeping == 1 }
+        let words = ["Sort by CPU, highest first", "Sort by resident memory (RSS), highest first", "Measured at", "100% is one core", "do not add up to the memory in use", "numbers of 4 processes", "to the map"]
+        try await see("table", words + ["swift-frontend, PID 347, CPU 374.5%, RSS 962 MB", "launchd, PID 421, CPU Not available, RSS Not available", "Name not available", "just-started, PID 70001, CPU Measuring…", "zsh, PID 569, CPU 0.0%", long], absent: ["First measurement", "Move to Trash"])
+        try await see("table-dark", words, dark: true)
+        try await see("narrow", words, narrow)
+        try await see("narrow-large", words, narrow, scale: 1.6)
+        try await see("narrow-large-dark", words, narrow, dark: true, scale: 1.6)
+        p.order = .rss; p.query = "help"
+        #expect(p.shown.map(\.name) == [long, "Copperline Helper"])
+        try await see("search", ["Processes · 2"].map { $0.uppercased() })
+        p.query = "nobody at all"
+        try await see("nobody", ["No process has such a name"])
+        fake.say(.failure(ProcessFailure(code: 12))); fake.pass()
+        try await until { p.failure != nil }
+        try await see("failure", ["No measurement", "macOS gave no list of processes (error 12).", "The old numbers are hidden."], absent: ["swift-frontend", "No process has such a name", "PROCESSES · "])
+        try await see("failure-narrow-large-dark", ["No measurement"], narrow, dark: true, scale: 1.6)
+        p.stop()
+    }
+
     /// Every label and text that an assistive program would read in the window.
     func spoken(_ root: some View, _ size: CGSize) async throws -> [String] {
         _ = NSApplication.shared

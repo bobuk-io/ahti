@@ -36,6 +36,7 @@ import SwiftUI
         Task { await model.scan() }
     }
 
+    func applicationWillTerminate(_: Notification) { model.processes.isSeen = false }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows seen: Bool) -> Bool {
         if !seen { map.show() }
@@ -80,6 +81,18 @@ import SwiftUI
         }, rootView: { WhatGrewView(model: model, theme: theme) })
         model.showGrowth = { [weak self] in self?.showGrowth() }
         follow()
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification, NSWindow.willCloseNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowChanged), name: name, object: nil)
+        }
+    }
+
+    /// Whether the person can see the window; the tests show none.
+    var isSeen: (NSWindow) -> Bool = { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) }
+
+    /// The processes are read only for a window that is seen. One that is about to close still says that it is.
+    @objc private func windowChanged(_ news: Notification) {
+        guard let window = map.window, news.object as? NSWindow === window else { return }
+        model.processes.isSeen = news.name != NSWindow.willCloseNotification && isSeen(window)
     }
 
     /// The strip shows what the model says: where one is, what can be pressed, how far the removal is.
@@ -121,6 +134,7 @@ import SwiftUI
     @objc func showMap() { map.show(); model.show(.map) }
     @objc func showDuplicates() { map.show(); model.show(.duplicates) }
     @objc func showApplications() { map.show(); model.show(.applications) }
+    @objc func showProcesses() { map.show(); model.show(.processes) }
     @objc func showGrowth() { model.history.refresh(); growth.show() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -132,16 +146,16 @@ import SwiftUI
             item.title = model.mode == .applications ? L("Remove Application…") : L("Move to Trash")
             return typing || model.canRemoveMarked
         case #selector(reveal): return model.shownItem?.placed == true
-        case #selector(putBack): return model.isIdle && !model.swept.isEmpty
+        case #selector(putBack): return model.canUndo
         case #selector(scan):
             item.title = model.mode == .applications ? L("Read the Applications Again") : L("Read the Disk Again")
             return model.canReadAgain
         case #selector(goIn): return typing || model.isIdle && model.mode == .map && model.selected?.opens == true
-        case #selector(showMap), #selector(showDuplicates), #selector(showApplications):
-            let mode: Model.Mode = item.action == #selector(showDuplicates) ? .duplicates : item.action == #selector(showApplications) ? .applications : .map
+        case #selector(showMap), #selector(showDuplicates), #selector(showApplications), #selector(showProcesses):
+            let mode: Model.Mode = switch item.action { case #selector(showDuplicates): .duplicates; case #selector(showApplications): .applications; case #selector(showProcesses): .processes; default: .map }
             item.state = model.mode == mode ? .on : .off
             // The window comes to the front at any time; the other ones wait until nothing is on its way.
-            return mode == .map || model.isIdle
+            return mode == .map || model.canShow(mode)
         case #selector(goUp): return typing || model.canGoBack
         case #selector(goBack): return model.canGoBack
         case #selector(zoomIn): return model.isIdle && !model.level.items.isEmpty
@@ -172,6 +186,7 @@ import SwiftUI
             $0.item(L("What Grew"), #selector(showGrowth), "g")
             $0.item(L("Find Duplicates"), #selector(showDuplicates), "d")
             $0.item(L("Applications"), #selector(showApplications), "u")
+            $0.item(L("CPU and Memory"), #selector(showProcesses), "p")
             $0.item(L("Read the Disk Again"), #selector(scan), "r")
         }
         menu.menu(L("Go")) {

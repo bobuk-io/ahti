@@ -43,6 +43,7 @@
 "Whole Map" = "Whole Map";
 "Find Duplicates" = "Find Duplicates";
 "Applications" = "Applications";
+"CPU and Memory" = "CPU and Memory";
 "Go" = "Go";
 "Into Folder" = "Into Folder";
 "Up" = "Up";
@@ -126,9 +127,9 @@
 "Move to Trash Anyway" = "Move to Trash Anyway";
 "Unmark Them" = "Unmark Them";
 "And %@ more." = "And %@ more.";
+"to the map" = "to the map";
 "remove…" = "remove…";
 "put back" = "put back";
-"to the map" = "to the map";
 "to Trash" = "to Trash";
 "wheel" = "wheel";
 "zoom" = "zoom";
@@ -143,6 +144,7 @@
 "Everything big by its size and age, ⌘1" = "Everything big by its size and age, ⌘1";
 "Find files with the same contents, ⌘D. Nothing is read before you start it." = "Find files with the same contents, ⌘D. Nothing is read before you start it.";
 "Remove apps and what they have left in your Library, ⌘U" = "Remove apps and what they have left in your Library, ⌘U";
+"What the running processes take right now, ⌘P" = "What the running processes take right now, ⌘P";
 "Bigger than" = "Bigger than";
 "and not used for" = "and not used for";
 "Any time" = "Any time";
@@ -259,6 +261,24 @@
 "Jev did not answer. Try again later." = "Jev did not answer. Try again later.";
 "Added to the list: %@, %@." = "Added to the list: %@, %@.";
 "Personal among the marked: %@." = "Personal among the marked: %@.";
+
+/* ProcessesView.swift */
+"macOS gave no list of processes (error %@)." = "macOS gave no list of processes (error %@).";
+"CPU" = "CPU";
+"RSS" = "RSS";
+"Sort by CPU, highest first" = "Sort by CPU, highest first";
+"Sort by resident memory (RSS), highest first" = "Sort by resident memory (RSS), highest first";
+"No measurement" = "No measurement";
+"The old numbers are hidden. Ahti tries again in about two seconds." = "The old numbers are hidden. Ahti tries again in about two seconds.";
+"Reading the processes…" = "Reading the processes…";
+"No process has such a name" = "No process has such a name";
+"Processes · %@" = "Processes · %@";
+"Processes" = "Processes";
+"Measured at %@" = "Measured at %@";
+"First measurement at %@. CPU comes with the next one." = "First measurement at %@. CPU comes with the next one.";
+"CPU: 100% is one core that is busy all the time, so a process with several threads can show more." = "CPU: 100% is one core that is busy all the time, so a process with several threads can show more.";
+"RSS is resident memory. Processes share a part of it, so these numbers do not add up to the memory in use." = "RSS is resident memory. Processes share a part of it, so these numbers do not add up to the memory in use.";
+"macOS does not show Ahti the numbers of %@ process. Mostly these are processes of the system and of other users.|macOS does not show Ahti the numbers of %@ processes. Mostly these are processes of the system and of other users." = "macOS does not show Ahti the numbers of %@ process. Mostly these are processes of the system and of other users.|macOS does not show Ahti the numbers of %@ processes. Mostly these are processes of the system and of other users.";
 
 /* ScanHistoryView.swift */
 "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here." = "This scan was not saved: its record takes %@, and the whole history may take %@. The earlier scans are still here.";
@@ -584,6 +604,10 @@
 "Unclear path" = "Unclear path";
 "Not found" = "Not found";
 "The files are lost if there are no other copies." = "The files are lost if there are no other copies.";
+
+/* ProcessUsage.swift */
+"Name not available" = "Name not available";
+"Not available" = "Not available";
 
 /* Removal.swift */
 "Only its own program removes this" = "Only its own program removes this";

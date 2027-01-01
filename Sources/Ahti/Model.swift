@@ -50,7 +50,7 @@ struct Level {
 @MainActor @Observable final class Model {
     enum Busy: Equatable { case scan, look(String), sweep, restore, tool, ask, git, duplicates, application }
     /// What the window shows. What acts on the map, acts only while the map is there.
-    enum Mode: CaseIterable { case map, duplicates, applications }
+    enum Mode: CaseIterable { case map, duplicates, applications, processes }
 
     private(set) var mode = Mode.map
 
@@ -137,14 +137,20 @@ struct Level {
     @ObservationIgnored private var uninstaller: Task<Result<Uninstalled, AppDoubt>, Never>?
     /// The longest that Homebrew may take; the tests are in a hurry.
     @ObservationIgnored var brewLimit: TimeInterval = 600
+    /// Reads the disk for the first map; a test may hold it up.
+    @ObservationIgnored var scanner: @Sendable (Places, Tally) -> Scan = { AhtiCore.scan($0, progress: $1) }
 
-    init(places: Places = .current, remover: Remover? = nil, key: @escaping @Sendable () -> String = JevKey.read, mac: Mac = .live) {
+    /// What runs now. It has nothing to do with the disk, and nothing but its own table reads it.
+    let processes: ProcessMonitor
+
+    init(places: Places = .current, remover: Remover? = nil, key: @escaping @Sendable () -> String = JevKey.read, mac: Mac = .live, processes: ProcessMonitor? = nil) {
         self.places = places
         git = Git(places: places)
         self.remover = remover ?? Remover(places: places)
         self.key = key
         self.mac = mac
         history = WhatGrew(places: places)
+        self.processes = processes ?? ProcessMonitor()
         apps = Applications(places: places, running: mac.running, copies: mac.copies)
     }
     func named(_ it: Item) -> Item { mac.named(it) }
@@ -192,12 +198,12 @@ struct Level {
     func scan() async {
         guard isIdle else { return }
         note = nil
-        let places = places
+        let places = places, scanner = scanner
         learner?.cancel()
         asker?.cancel()
         let paths = added.keys.sorted()
         guard let (seen, more) = await read(.scan, { progress in
-            (AhtiCore.scan(places, progress: progress), paths.compactMap { Named.thing($0, places, progress: progress, ties: false) })
+            (scanner(places, progress), paths.compactMap { Named.thing($0, places, progress: progress, ties: false) })
         }) else { return learn() }
         let old = levels[0], found = seen.items
         levels = [Level(items: found.map(mac.named).map(advised), least: old.least, rest: old.rest, scale: .fitting(found, whole: true), lens: old.lens, chosen: old.chosen, pinned: old.pinned, settled: false)]
@@ -557,7 +563,7 @@ struct Level {
     }
 
     func undo() async {
-        guard isIdle, let last = swept.popLast() else { return }
+        guard canUndo, let last = swept.popLast() else { return }
         applications.question = nil
         let remover = remover
         note = nil
@@ -583,13 +589,16 @@ struct Level {
 
     // MARK: Modes
 
-    /// Nothing changes the mode while something is being read or moved.
+    /// Nothing changes the mode while something is being moved or searched. The processes need nothing of the disk, so the
+    /// way to them and back to the map stays open while the disk is being read. A question about the map keeps it in sight.
+    func canShow(_ new: Mode) -> Bool { warning == nil && !asksTool && (isIdle || isReading && (new == .map || new == .processes)) }
     func show(_ new: Mode) {
-        guard isIdle, new != mode else { return }
+        guard canShow(new), new != mode else { return }
         note = nil
         applications.question = nil
         if mode == .applications { appReader?.cancel(); appProbe.stop() }
         mode = new
+        processes.isChosen = new == .processes
         if new == .applications { readApplications() }
     }
     /// One step back, to the map at last; a running search is stopped first, and a question is answered with no.
@@ -605,24 +614,28 @@ struct Level {
         case .map: await sweep()
         case .duplicates: await sweepDuplicates()
         case .applications: await askToRemoveApplication()
+        case .processes: break
         }
     }
     var canRemoveMarked: Bool {
-        switch mode { case .map: canSweep; case .duplicates: canSweepDuplicates; case .applications: canRemoveApplication }
+        switch mode { case .map: canSweep; case .duplicates: canSweepDuplicates; case .applications: canRemoveApplication; case .processes: false }
     }
 
+    /// Nothing moves from the processes, so nothing comes back behind them either.
+    var canUndo: Bool { isIdle && !swept.isEmpty && mode != .processes }
     var canGoBack: Bool { mode != .map || levels.count > 1 }
-    /// The disk for the map, the folders with apps for the apps. A search for duplicates starts only with its own button.
-    var canReadAgain: Bool { isIdle && mode != .duplicates }
+    /// The disk for the map, the folders with apps for the apps. A search for duplicates starts only with its own button, and
+    /// the processes are read again all the time.
+    var canReadAgain: Bool { isIdle && (mode == .map || mode == .applications) }
     func readAgain() async {
         switch mode {
         case .map: await scan()
-        case .duplicates: break
+        case .duplicates, .processes: break
         case .applications: if isIdle, applications.question == nil { note = nil; readApplications(fresh: true) }
         }
     }
     /// What Finder is to show.
-    var shownItem: Item? { switch mode { case .map: selected; case .duplicates: nil; case .applications: applications.selected?.item } }
+    var shownItem: Item? { switch mode { case .map: selected; case .duplicates, .processes: nil; case .applications: applications.selected?.item } }
 
     // MARK: Apps
 

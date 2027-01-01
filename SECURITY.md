@@ -20,6 +20,8 @@ guaranteed response or fix deadline. Fixes target the latest version.
 - An app that Homebrew installed is removed only by the brew of the prefix that owns it, with `uninstall --cask` and the
   name from its own record, after a question that shows the command. There is no shell, `sudo` or `--zap`, and no other
   way is tried when it fails.
+- The list of processes is only read, while its table is on the screen, and kept in memory only. It is not saved or logged and
+  goes to no agent and no service. Ahti ends no process and asks for no higher rights to see more.
 - Docker is asked only through a known socket of this Mac, which is worked out from files and variables before
   `docker` starts and again before a removal. A server is never contacted, and only `docker builder prune` runs.
 - Mail, messages, passwords, iCloud files, `.ssh` and other private places are never listed.
