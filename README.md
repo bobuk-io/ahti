@@ -87,7 +87,7 @@ things first, those outside the corner; zoom in to see them, or point at a dot t
 | Cmd-J | Sort things out with an agent |
 | Cmd-R, Cmd-Shift-R | Read the disk again, show in Finder |
 | Cmd-G | What has grown between two scans |
-| Cmd-D | Find files with the same contents |
+| Cmd-1, Cmd-D, Cmd-U | The map, files with the same contents, apps |
 
 Every file or folder of 200 MB or more is on the map. The four colours say what a removal costs: green comes back by
 itself, blue is a program, orange is personal, grey is unclear.
@@ -116,9 +116,45 @@ folders were closed. Ahti keeps up to 20 scans and 50 MB; when there is more, th
 big is not saved, and Ahti says so. One scan or all of them can be deleted in the same window; the folders they tell of
 are not touched. Agents and Jev never get the history, and the sandbox of the agent keeps it closed.
 
+## Applications
+
+**Applications** (Cmd-U, or the button at the top) removes an app and, when you choose so, the files it keeps in your Library.
+It has nothing to do with the map: every app is in the list, big or small, used yesterday or never.
+
+**Which apps.** Those in `/Applications` and `~/Applications` and in the folders right inside these two. Apps that lie deeper,
+elsewhere or inside another app are not listed, and neither are links, Apple's own apps and Ahti. Two apps with one name are two
+lines, each with its folder. Beside each app stand its size, whether it is running and how it goes. What Ahti could not find out is
+called unknown, and a folder that could not be read is named under the list. Search by name; sort by name, size or folder.
+
+**Which files.** Ahti looks in six places of `~/Library`: Preferences, Caches, Logs, Application Support, Containers and Saved
+Application State. It offers only what bears exactly the identifier of this app, or of a part of it, and only when no other app
+it can find uses the same one. Containers that apps share, files of another copy and similar names stay, with the reason under
+"Not offered". When not all apps could be looked at, the files are not offered either. **This does not find every trace of an
+app**: files under other names, in other places, login items, helpers and drivers stay where they are.
+
+**What goes is your choice.** The files stand in three groups, settings, caches with logs, and data, and none is chosen in advance.
+Data can hold documents, projects and history that are nowhere else. Before anything moves you see each path, its size when it is
+known and what you lose; Return and Esc both mean Cancel.
+
+- **To the Trash**: most apps. The app goes first, then the files you chose, and right before each move Ahti checks again that it is
+  the same thing, that it still belongs to this app and that the app is not running. What has changed or is refused stays, and you
+  see what moved and what did not. Cmd-Z or **Put Back** returns everything until you empty the Trash, and never over something that has
+  taken the place since.
+- **A running app** stays. Ahti does not close it: close it yourself and press **Try Again**.
+- **By Homebrew**: when the records of Homebrew show clearly that a cask installed this very app. This is another action with a
+  question of its own, and **it cannot be undone**: `brew uninstall --cask NAME` deletes the app past the Trash, with what the
+  cask itself names. Ahti shows the exact command, runs the brew that owns the app and adds no `sudo` and no `--zap`. Your
+  settings, caches and data cannot be chosen there. Afterwards Ahti looks whether the app is gone and says so; when brew fails or
+  is stopped, Ahti deletes nothing in its place.
+- **Way unknown**: when several casks claim the app, a record cannot be read or brew is missing, Ahti says why and does not
+  remove the app at all, not even to the Trash.
+
+macOS may refuse to move an app that belongs to another user or to the system, as apps from the App Store do. Then nothing
+changes, and Finder can move it with your password.
+
 ## Duplicates
 
-**Duplicates** (Cmd-D, or the button above the list) finds files with exactly the same contents and lets you move the
+**Duplicates** (Cmd-D, or the button at the top) finds files with exactly the same contents and lets you move the
 copies you do not need to the Trash. It is a search of its own and starts only when you press **Find Duplicates**.
 
 It looks at files of 10 MB or more. Write another size to change that; 0 looks at every file, empty ones too. The 200 MB of
@@ -155,7 +191,7 @@ Similar photos, whole folders and replacing copies with clones are not a part of
 ## What it does not do
 
 - **It deletes nothing by itself.** Things go to the Trash, and only when you press the button. A few parts can only be
-  removed by their own program (`simctl`, `sdkmanager`, uv, npm, Ollama, `docker`); that has no way back, so Ahti asks first.
+  removed by their own program (`simctl`, `sdkmanager`, uv, npm, Ollama, `docker`, and `brew` for its apps); that has no way back, so Ahti asks first.
 - **It marks in advance only what comes back.** Caches and builds untouched for 7 days and programs with a known last
   launch. Personal and unclear things, models, simulators and toolchains are never marked, and inside a folder nothing is.
   A build is marked only after a look at what is in it. When a part of it cannot be read, or it lies in a repository and
@@ -198,7 +234,10 @@ name, the name of the folder above and up to twelve names inside. The key is set
 ## Privacy
 
 Ahti has no account, no analytics and no server. By itself it sends nothing. The saved scans never leave the Mac, and neither do the contents that the search for
-duplicates reads. The network is used only on your click: the chat
+duplicates reads. In Applications Ahti reads the descriptions of the apps (`Info.plist`), the marks that macOS puts on containers,
+the records of Homebrew and the list of running programs, never your documents. That list goes to no agent, no history and not to
+Jev. `brew` starts only after your yes, without its analytics and its update of itself; what the cask of an app does when it
+is uninstalled is up to that cask. The network is used only on your click: the chat
 agent through your account with it, Jev, and "Check with the git Server" (`git ls-remote`). The Jev key is kept in
 Keychain. See [SECURITY.md](SECURITY.md).
 
@@ -228,7 +267,8 @@ the map, whether the builds are only builds, and whose containers have lost thei
 noted repositories and keys on its way, so no folder is walked again for that, and git gets two short questions per
 repository, however many builds lie in it. Until all of it is known the app marks nothing by itself.
 
-`AHTI_HOME` and `AHTI_APPS` point the app at another tree, where Docker is off until `AHTI_DOCKER` names a program. With
+`AHTI_HOME` and `AHTI_APPS` point the app at another tree, where Docker is off until `AHTI_DOCKER` names a program
+and Homebrew is looked for only in `AHTI_BREW`, or in `homebrew` inside that home folder. With
 them and `BOBUKKIT_PREVIEW_DIR=DIR`, `swift test --filter Preview` draws the window. `AHTI_UV_SAMPLE=CACHE` runs the real uv on a copy. `AHTI_REAL_HOME=DIR`
 lets the real npm, uv, simctl and sdkmanager remove one thing each from a prepared home folder. `AHTI_REAL_TRASH=1`
 moves made-up folders to the real Trash and back.

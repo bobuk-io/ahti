@@ -54,7 +54,126 @@ final class Home {
     func exists(_ rel: String) -> Bool { FileManager.default.fileExists(atPath: "\(places.home)/\(rel)") }
 }
 
+/// Made-up apps and a made-up Homebrew beside the home folder.
+extension Home {
+    var root: String { (places.home as NSString).deletingLastPathComponent }
+    /// The same places with a Homebrew to ask: an empty one owns nothing.
+    var appPlaces: Places { var p = places; p.brew = [URL(fileURLWithPath: root + "/brew")]; return p }
+    func apps(running: @escaping @Sendable () -> [Running]? = { [] }, copies: @escaping @Sendable (String) -> [String]? = { _ in [] }) -> Applications { Applications(places: appPlaces, running: running, copies: copies) }
+
+    /// `at` is a path below the folder that holds `home` and `apps`.
+    @discardableResult func app(_ at: String, _ id: String?, bytes: Int = 50_000) throws -> String {
+        let path = "\(root)/\(at)"
+        try FileManager.default.createDirectory(atPath: path + "/Contents/MacOS", withIntermediateDirectories: true)
+        let info = ["CFBundleShortVersionString": "1.2"].merging(id.map { ["CFBundleIdentifier": $0] } ?? [:]) { a, _ in a }
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: URL(fileURLWithPath: path + "/Contents/Info.plist"))
+        try Data(count: bytes).write(to: URL(fileURLWithPath: path + "/Contents/MacOS/run"))
+        return path
+    }
+    /// Homebrew's own note that the cask installed this app, and a brew that only does what `script` says. What it was
+    /// called with lies in `brew.log`.
+    func cask(_ token: String, _ app: String, prefix: String = "brew", script: String = "exit 0") throws {
+        let record = "\(root)/\(prefix)/Caskroom/\(token)/1.2"
+        try FileManager.default.createDirectory(atPath: record, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: "\(record)/\((app as NSString).lastPathComponent)", withDestinationPath: app)
+        _ = try dir.executable("\(prefix)/bin/brew", script: "#!/bin/sh\necho \"$0 $*\" >> '\(root)/brew.log'\n\(script)\n")
+    }
+    var brewed: String? { try? String(contentsOfFile: root + "/brew.log", encoding: .utf8) }
+}
+
+@Suite struct ApplicationTests {
+    @Test func everyCopyIsListedAndNothingOfTheSystem() throws {
+        let h = try Home()
+        let tools = [try h.app("apps/Tool.app", "com.acme.tool"), try h.app("apps/Suite/Tool.app", "com.acme.tool"), try h.app("home/Applications/Tool.app", "com.acme.old")]
+        let nameless = try h.app("apps/Nameless.app", nil), broken = try h.app("apps/Broken.app", "com.acme.broken")
+        try Data("?".utf8).write(to: URL(fileURLWithPath: broken + "/Contents/Info.plist"))
+        try h.app("apps/Player.app", "com.apple.player"); try h.app("apps/Safari.app", nil); try h.app("apps/Ahti.app", "IO.bobuk.ahti")
+        try h.app("apps/Tool.app/Contents/Helpers/Inner.app", "com.acme.inner"); try h.app("apps/Suite/Deep/Deeper.app", "com.acme.deeper")
+        try FileManager.default.createSymbolicLink(atPath: h.places.apps + "/Link.app", withDestinationPath: tools[0])
+        // Of two copies only the one whose helper runs is in use.
+        let got = h.apps { [Running(path: tools[1] + "/Contents/MacOS/helper")] }.list()
+        #expect(Set(got.apps.map(\.path)) == Set(tools + [nameless, broken]) && got.closed.isEmpty)
+        #expect(got.apps.filter { $0.runs == true }.map(\.path) == [tools[1]])
+        #expect(got.apps.allSatisfy { $0.size == .asking && $0.method == nil })
+        // A deeper app is not offered, but its files are its own.
+        #expect(got.inventory.isComplete && got.inventory.applications.contains { $0.url.path.hasSuffix("Deeper.app") })
+        // No answer is no answer.
+        #expect(h.apps { nil }.list().apps.allSatisfy { $0.runs == nil })
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: h.places.apps + "/Suite")
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: h.places.apps + "/Suite") }
+        let less = h.apps().list()
+        #expect(less.closed == [h.places.apps + "/Suite"] && !less.inventory.isComplete && less.apps.count == 4)
+    }
+
+    @Test func theOrderIsAlwaysTheSameAndAnUnknownSizeIsNotSmall() {
+        func app(_ path: String, _ size: InstalledApp.Size) -> InstalledApp {
+            var a = InstalledApp(path: path, bundle: InstalledApplication(url: URL(fileURLWithPath: path), identity: .none), dev: 0, ino: 0)
+            a.size = size
+            return a
+        }
+        let all = [app("/b/Notes.app", .unknown), app("/a/Tool 10.app", .known(5)), app("/a/notes.app", .known(0)), app("/b/Tool 9.app", .known(5)), app("/b/Ärger.app", .asking)]
+        func order(_ o: AppOrder, _ list: [InstalledApp]) -> [String] { o.sorted(list).map(\.path) }
+        #expect(order(.name, all) == ["/b/Ärger.app", "/a/notes.app", "/b/Notes.app", "/b/Tool 9.app", "/a/Tool 10.app"])
+        #expect(order(.size, all) == ["/b/Tool 9.app", "/a/Tool 10.app", "/a/notes.app", "/b/Ärger.app", "/b/Notes.app"])
+        #expect(order(.folder, all) == ["/a/notes.app", "/a/Tool 10.app", "/b/Ärger.app", "/b/Notes.app", "/b/Tool 9.app"])
+        for o in AppOrder.allCases { #expect(order(o, all.reversed()) == order(o, all)) }
+        #expect(InstalledApp.search(all, "note").map(\.path) == ["/b/Notes.app", "/a/notes.app"] && InstalledApp.search(all, " ").count == 5 && InstalledApp.search(all, "zzzz").isEmpty)
+    }
+
+    /// Only a clear answer opens a way, and there is never another one instead.
+    @Test func theWayOutIsKnownOrThereIsNone() throws {
+        let h = try Home()
+        func way(_ path: String, _ apps: Applications? = nil) throws -> AppMethod { (apps ?? h.apps()).method(of: try #require(h.apps().list().apps.first { $0.path == path })) }
+        func isUnknown(_ m: AppMethod) -> Bool { if case .unknown = m { true } else { false } }
+        let plain = try h.app("apps/Plain.app", "com.acme.plain"), brewed = try h.app("apps/Brewed.app", "com.acme.brewed"), twice = try h.app("apps/Twice.app", "com.acme.twice")
+        let strange = try h.app("apps/Strange.app", "com.acme.strange"), broken = try h.app("apps/Broken.app", "com.acme.broken")
+        try Data("?".utf8).write(to: URL(fileURLWithPath: broken + "/Contents/Info.plist"))
+        #expect(try way(plain) == .trash)
+        try h.cask("brewed", brewed); try h.cask("twice", twice); try h.cask("twice-beta", twice); try h.cask("--zap", strange)
+        // Another app with the name of a cask's app is not that app.
+        #expect(try way(try h.app("home/Applications/Brewed.app", "com.acme.brewed")) == .trash)
+        guard case .homebrew(let install) = try way(brewed) else { Issue.record("no owner"); return }
+        #expect(Tool.brew.command(install) == "\(h.root)/brew/bin/brew uninstall --cask brewed")
+        for path in [twice, strange, broken] { #expect(isUnknown(try way(path)), "\(path)") }
+        #expect(isUnknown(try way(plain, Applications(places: h.places, running: { [] }, copies: { _ in [] }))), "no Homebrew to ask")
+        try FileManager.default.removeItem(atPath: h.root + "/brew/bin/brew")
+        #expect(isUnknown(try way(brewed)))
+        guard case .refused = try way(try h.app("home/Applications/Utilities/Tool.app", "com.acme.util")) else { Issue.record("Utilities"); return }
+    }
+
+    @Test func onlyWhatSurelyBelongsToTheAppIsOffered() throws {
+        let h = try Home(), id = "com.acme.tool", lib = "\(h.places.home)/Library"
+        let app = try h.app("apps/Tool.app", id)
+        for rel in ["Preferences/\(id).plist", "Saved Application State/\(id).savedState/w", "Caches/\(id)/c", "Logs/\(id).log", "Application Support/\(id)/d", "Application Support/Tool/d",
+                    "Group Containers/group.\(id)/d", "Containers/group.\(id)/d", "Caches/\(id).beta/c"] { try h.file("Library/\(rel)", 20_000) }
+        try h.note("Library/Containers/\(id)", id)
+        func files(_ apps: Applications) throws -> AppFiles { apps.files(of: try #require(h.apps().list().apps.first { $0.path == app })) }
+        let got = try files(h.apps())
+        func of(_ kind: AppFiles.Kind) -> Set<String> { Set(got.of(kind).map { String($0.id.dropFirst(lib.count + 1)) }) }
+        #expect(of(.settings) == ["Preferences/\(id).plist", "Saved Application State/\(id).savedState"])
+        #expect(of(.caches) == ["Caches/\(id)", "Logs/\(id).log"] && of(.data) == ["Application Support/\(id)", "Containers/\(id)"])
+        #expect(Set(got.kept.map(\.path)) == ["\(lib)/Containers/group.\(id)", "\(lib)/Caches/\(id).beta"] && got.kept.allSatisfy { !$0.why.isEmpty })
+        // A copy deep in a folder, one on another disk, and no answer about copies: nothing is surely its own.
+        let far = try h.app("elsewhere/Tool.app", id)
+        #expect(try files(h.apps(copies: { _ in [far] })).found.isEmpty)
+        #expect(try files(h.apps(copies: { _ in nil })).found.isEmpty)
+        #expect(try files(h.apps(copies: { _ in [app, app + "/Contents/Inner.app", app + "/../.Trash/Tool.app"] })).found.count == 6)
+        try h.app("apps/Suite/Old/Older/Tool.app", id)
+        #expect(try files(h.apps()).found.isEmpty)
+    }
+}
+
 @Suite struct RuleTests {
+    /// For an app that goes, its settings may go too; for everything else `mayRemove` stays as it was.
+    @Test func anAppTakesOnlyItsOwnPlaces() {
+        for rel in ["Library/Preferences/com.acme.tool.plist", "Library/Preferences/ByHost/com.acme.tool.1.plist", "Library/Saved Application State/com.acme.tool.savedState"] { #expect(Rules.mayRemoveWithApp(rel) && !Rules.mayRemove(rel), "\(rel)") }
+        for rel in ["Library/Caches/com.acme.tool", "Library/Logs/com.acme.tool.log", "Library/Containers/com.acme.tool"] { #expect(Rules.mayRemoveWithApp(rel)) }
+        for rel in ["Library/Preferences", "Library/Preferences/com.apple.dock.plist", "Library/Preferences/sub/com.acme.tool.plist", "Library/Preferences/../com.acme.tool.plist", "Library/Containers/com.apple.mail", "Library/Caches/com.acme.tool/part",
+                    "Library/Group Containers/group.com.acme.tool", "Library/LaunchAgents/com.acme.tool.plist", "Library/Mail/com.acme.tool", "Documents/com.acme.tool", "Library/Caches"] { #expect(!Rules.mayRemoveWithApp(rel), "\(rel)") }
+        for rel in ["Tool.app", "Suite", "Suite/Tool.app"] { #expect(Rules.mayRemoveShared(rel)) }
+        for rel in ["", "Safari.app", "Utilities", "Utilities/Tool.app", "Suite/notes", "Suite/Deep/Tool.app", "Tool.app/Inner.app", "../Tool.app"] { #expect(!Rules.mayRemoveShared(rel), "\(rel)") }
+    }
+
     @Test(arguments: ["Library/Mail", "Library/Messages/x", "Library/Mobile Documents", "Library/Keychains", ".ssh", ".gnupg/x", ".config/a", ".Trash/a",
                       "Library/Containers/com.apple.mail", "Library/Application Support/AddressBook/x", "Public"])
     func privatePlacesAreNeverShownOrMoved(_ rel: String) {
@@ -418,6 +537,37 @@ final class Home {
 }
 
 @Suite struct RemovalTests {
+    /// Between the list and the move an app can be replaced, started, taken over by Homebrew or get a second copy.
+    @Test func anAppAndItsFilesAreLookedAtAgain() throws {
+        let h = try Home(), id = "com.acme.tool", settings = "Library/Preferences/\(id).plist", data = "Library/Application Support/\(id)"
+        let path = try h.app("apps/Suite/Tool.app", id)
+        try h.file(settings); try h.file("\(data)/d")
+        let apps = h.apps(), app = try #require(apps.list().apps.first), files = apps.files(of: app).found, remover = h.remover
+        func why<T>(_ r: Result<T, AppDoubt>) -> AppDoubt? { if case .failure(let d) = r { d } else { nil } }
+        #expect(files.count == 2)
+        #expect(why(remover.sweep(app, by: h.apps { [Running(path: path + "/Contents/MacOS/run")] })) == .runs)
+        #expect(why(remover.sweep(app, by: h.apps { [Running(path: "/private/var/folders/x/AppTranslocation/1/d/Tool.app", id: id)] })) == .runs)
+        #expect(why(remover.sweep(app, by: h.apps { nil })) != nil)
+        #expect(why(remover.sweep(files[0], of: app, by: apps)) != nil, "a file never goes before its app")
+        try h.cask("tool", path)
+        #expect(why(remover.sweep(app, by: apps)) != nil && h.brewed == nil, "Homebrew owns it now")
+        try FileManager.default.removeItem(atPath: h.root + "/brew")
+        try FileManager.default.moveItem(atPath: path, toPath: h.root + "/aside")
+        try h.app("apps/Suite/Tool.app", id)
+        #expect(why(remover.sweep(app, by: apps)) != nil, "another app in the same place")
+        try FileManager.default.removeItem(atPath: path)
+        try FileManager.default.moveItem(atPath: h.root + "/aside", toPath: path)
+        // The ordinary way refuses settings; only with their app they go, and they come back.
+        #expect(remover.refuse(try h.item(settings)) != nil)
+        let gone = try remover.sweep(app, by: apps).get()
+        let other = try h.app("apps/Other.app", id)
+        #expect(why(remover.sweep(files[0], of: app, by: apps)) != nil, "a second copy uses it")
+        try FileManager.default.removeItem(atPath: other)
+        let moved = try files.map { try remover.sweep($0, of: app, by: apps).get() }
+        #expect(!h.exists(settings) && !h.exists(data) && !FileManager.default.fileExists(atPath: path))
+        #expect(remover.restore(moved + [gone]).back.count == 3 && h.exists(settings) && h.exists("\(data)/d") && FileManager.default.fileExists(atPath: path))
+    }
+
     @Test func aPartGoesAndComesBack() throws {
         let h = try Home()
         try h.file("Library/Caches/tool/old/a")

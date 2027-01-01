@@ -32,21 +32,23 @@ public struct Remover: Sendable {
 
     /// The last check, right before the move: the same files as in the scan, not links, not reached
     /// through one, inside the folders the program works with. Nil means it may go.
-    public func refuse(_ it: Item) -> String? {
+    public func refuse(_ it: Item) -> String? { refuse(it, may: Rules.mayRemove) }
+
+    private func refuse(_ it: Item, may: (String) -> Bool) -> String? {
         if it.order != nil { return L("Only its own program removes this") }
         if it.fixed { return L("Open it and choose inside") }
-        for part in parts(it) { if let why = refuse(part) { return why } }
+        for part in parts(it) { if let why = refuse(part, may: may) { return why } }
         return nil
     }
 
     private func parts(_ it: Item) -> [Item.Part] { it.parts.isEmpty ? [Item.Part(path: it.path, dev: it.dev, ino: it.ino)] : it.parts }
 
-    private func refuse(_ it: Item.Part) -> String? {
+    private func refuse(_ it: Item.Part, may: (String) -> Bool) -> String? {
         let parent = (it.path as NSString).deletingLastPathComponent
         if let rel = places.rel(it.path) {
-            guard Rules.mayRemove(rel) else { return L("Ahti does not touch this folder") }
+            guard may(rel) else { return L("Ahti does not touch this folder") }
             if let up = places.rel(parent), let why = Rules.sealed(up) { return why }
-        } else if parent != places.apps || Rules.application((it.path as NSString).lastPathComponent, top: false).how == .hide {
+        } else if !it.path.hasPrefix(places.apps + "/") || !Rules.mayRemoveShared(String(it.path.dropFirst(places.apps.count + 1))) {
             return L("Ahti does not touch this folder")
         }
         var st = stat()
@@ -75,10 +77,12 @@ public struct Remover: Sendable {
     }
 
     /// Blocks.
-    public func sweep(_ items: [Item]) -> (moved: [Moved], refused: [Refused]) {
+    public func sweep(_ items: [Item]) -> (moved: [Moved], refused: [Refused]) { sweep(items, may: Rules.mayRemove) }
+
+    private func sweep(_ items: [Item], may: (String) -> Bool) -> (moved: [Moved], refused: [Refused]) {
         var moved: [Moved] = [], refused: [Refused] = []
         for it in items {
-            if let why = refuse(it) ?? busy(it) { refused.append(Refused(item: it, why: why)); continue }
+            if let why = refuse(it, may: may) ?? busy(it) { refused.append(Refused(item: it, why: why)); continue }
             // A thing of several parts goes as a whole or stays as a whole.
             var gone: [Moved.Place] = []
             do {
@@ -131,6 +135,51 @@ public struct Remover: Sendable {
                 return got.moved.first.map { .moved($0) } ?? .refused(.init(why: got.refused.first?.why ?? L("macOS did not allow it"), culprit: nil))
             }
         }
+    }
+
+    // MARK: Apps
+
+    /// Moves one app after a new look at everything that was known about it. Blocks.
+    public func sweep(_ app: InstalledApp, by apps: Applications) -> Result<Moved, AppDoubt> {
+        if let doubt = apps.doubt(app, expects: .trash) { return .failure(doubt) }
+        let got = one(sweep([app.item]))
+        var st = stat()
+        // Apps from the App Store belong to root, and macOS lets only Finder ask for the password.
+        if case .failure = got, lstat(app.path, &st) == 0, st.st_uid != getuid() { return .failure(.why(L("macOS did not allow it: the app belongs to another user of this Mac or to the system. Finder can move it with a password."))) }
+        return got
+    }
+
+    /// Moves one file of an app that has already gone, when it still belongs to that app and to no other. Blocks.
+    public func sweep(_ file: AppFiles.File, of app: InstalledApp, by apps: Applications) -> Result<Moved, AppDoubt> {
+        if let doubt = apps.doubt(file, of: app) { return .failure(doubt) }
+        return one(sweep([file.item], may: Rules.mayRemoveWithApp))
+    }
+
+    private func one(_ got: (moved: [Moved], refused: [Refused])) -> Result<Moved, AppDoubt> {
+        got.moved.first.map { .success($0) } ?? .failure(.why(got.refused.first?.why ?? L("macOS did not allow it")))
+    }
+
+    /// Lets the Homebrew that owns the app uninstall it. There is no way back, and nothing else is removed, whatever comes
+    /// out. Cancelling the task stops brew. What it answers counts less than whether the app is still there.
+    public func uninstall(_ app: InstalledApp, _ install: HomebrewInstall, by apps: Applications, limit: TimeInterval = 600) async -> Result<Uninstalled, AppDoubt> {
+        let tool = Tool.brew, token = install.cask.name, prefix = install.prefix.path
+        guard tool.names(token) else { return .failure(.why(L("Strange name"))) }
+        // The last thing before the program starts.
+        if let doubt = await offMain(.userInitiated, { apps.doubt(app, expects: .homebrew(install)) }) { return .failure(doubt) }
+        guard let program = tool.find(places, folder: prefix), let arguments = tool.arguments([token], folder: prefix).first else { return .failure(.why(L("The program \(tool.name) was not found."))) }
+        let end = await ChildProcess.run(ChildProcessRequest(executable: program, arguments: arguments, environment: tool.environment(places, program: program, folder: prefix),
+                                                            workingDirectory: "/", timeLimit: limit))
+        var st = stat()
+        let gone = lstat(app.path, &st) != 0 && errno == ENOENT
+        let lines = (end.stdoutText + "\n" + end.stderrText).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let how: Uninstalled.End = switch end.end {
+        case .exited(0): .done
+        case .exited: .failed(String((lines.last(where: { $0.hasPrefix("Error:") }) ?? lines.last ?? L("\(tool.name) failed")).prefix(400)))
+        case .cancelled: .cancelled
+        case .timedOut: .timedOut
+        case .notStarted: .failed(L("\(tool.name) did not start"))
+        }
+        return .success(Uninstalled(gone: gone, end: how))
     }
 
     /// Puts things back. Never writes over anything that has appeared in the old place.

@@ -14,6 +14,12 @@ guaranteed response or fix deadline. Fixes target the latest version.
 - Things go to the Trash and can be put back. Before each move the file is checked again: the same
   file, no links on the way, an allowed place. Parts that only their own program can remove (uv,
   npm, Ollama, simulators, Android SDK, the build cache of Docker) are deleted after a question.
+- An app is removed only when it is the same app, not running and installed in a way that is known, all checked again right
+  before. Its files go only when they bear its identifier and no other app uses it; an unclear answer means no. What the
+  person did not choose stays.
+- An app that Homebrew installed is removed only by the brew of the prefix that owns it, with `uninstall --cask` and the
+  name from its own record, after a question that shows the command. There is no shell, `sudo` or `--zap`, and no other
+  way is tried when it fails.
 - Docker is asked only through a known socket of this Mac, which is worked out from files and variables before
   `docker` starts and again before a removal. A server is never contacted, and only `docker builder prune` runs.
 - Mail, messages, passwords, iCloud files, `.ssh` and other private places are never listed.

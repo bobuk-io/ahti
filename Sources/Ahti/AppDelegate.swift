@@ -55,7 +55,7 @@ import SwiftUI
     private func build() {
         let theme = theme, model = model, adviser = adviser
         back.onPress = { _ in model.up() }
-        reload.onPress = { _ in Task { await model.scan() } }
+        reload.onPress = { _ in Task { await model.readAgain() } }
         model.agentName = { adviser.preferences.agent.name }
         model.askAgent = { [weak self] it in adviser.open(about: it, theme: theme) { self?.settings.show() } }
         map = HostedWindowController(frameName: "Map", releasesContentOnClose: false, window: { [back, reload] in
@@ -86,9 +86,9 @@ import SwiftUI
     private func follow() {
         withObservationTracking {
             let level = model.level
-            let title = model.duplicates.isShown ? L("Duplicates") : level.folder.map { "\($0.name) · \(Amount.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Amount.size(model.free)) free") : "Ahti")
-            back.isEnabled = model.levels.count > 1 || model.duplicates.isShown
-            reload.isEnabled = model.isIdle && !model.duplicates.isShown
+            let title = model.mode != .map ? model.mode.title : level.folder.map { "\($0.name) · \(Amount.size($0.bytes))" } ?? (model.scanned ? L("Ahti · \(Amount.size(model.free)) free") : "Ahti")
+            back.isEnabled = model.canGoBack
+            reload.isEnabled = model.canReadAgain
             let done = model.work.flatMap { $0.total > 1 ? Double($0.done) / Double($0.total) : nil }
             if let window = map.window as? ChromeWindow { window.title = title; window.accentBar.progress = done }
         } onChange: { [weak self] in
@@ -102,36 +102,48 @@ import SwiftUI
     private var editor: NSTextView? { NSApplication.shared.keyWindow?.firstResponder as? NSTextView }
 
     @objc func sweep() { if let editor { editor.deleteToBeginningOfLine(nil) } else { Task { await model.removeMarked() } } }
-    @objc func reveal() { model.selected.map(model.reveal) }
+    /// What belongs to the map does nothing while something else stands in its place, whatever key asks for it.
+    private func onMap(_ work: () -> Void) { if model.mode == .map { work() } }
+
+    @objc func reveal() { model.shownItem.map(model.reveal) }
     @objc func putBack() { Task { await model.undo() } }
-    @objc func scan() { Task { await model.scan() } }
-    @objc func goIn() { if let editor { editor.moveToEndOfDocument(nil) } else if let it = model.selected { Task { await model.enter(it) } } }
+    @objc func scan() { Task { await model.readAgain() } }
+    @objc func goIn() { if let editor { editor.moveToEndOfDocument(nil) } else { onMap { if let it = model.selected { Task { await model.enter(it) } } } } }
     @objc func goUp() { if let editor { editor.moveToBeginningOfDocument(nil) } else { model.up() } }
     @objc func goBack() { model.up() }
-    @objc func zoomIn() { model.zoom(1.5) }
-    @objc func zoomOut() { model.zoom(1 / 1.5) }
-    @objc func zoomAll() { model.level.lens = .whole }
-    @objc func toggleList() { model.showsList.toggle() }
-    @objc func askAgent() { model.askAgent(model.selected) }
-    @objc func askJev() { Task { await model.askJev() } }
+    @objc func zoomIn() { onMap { model.zoom(1.5) } }
+    @objc func zoomOut() { onMap { model.zoom(1 / 1.5) } }
+    @objc func zoomAll() { onMap { model.level.lens = .whole } }
+    @objc func toggleList() { onMap { model.showsList.toggle() } }
+    @objc func askAgent() { onMap { model.askAgent(model.selected) } }
+    @objc func askJev() { onMap { Task { await model.askJev() } } }
     @objc func showSettings() { settings.show() }
-    @objc func showMap() { map.show() }
-    @objc func showDuplicates() { map.show(); model.showDuplicates() }
+    @objc func showMap() { map.show(); model.show(.map) }
+    @objc func showDuplicates() { map.show(); model.show(.duplicates) }
+    @objc func showApplications() { map.show(); model.show(.applications) }
     @objc func showGrowth() { model.history.refresh(); growth.show() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let typing = editor != nil
-        // What acts on the map has nothing to act on while the duplicates stand in its place.
-        if model.duplicates.isShown, let action = item.action, [#selector(reveal), #selector(scan), #selector(zoomIn), #selector(zoomOut), #selector(zoomAll), #selector(toggleList), #selector(askJev), #selector(askAgent)].contains(action) { return false }
+        // What acts on the map has nothing to act on while something else stands in its place.
+        if model.mode != .map, let action = item.action, [#selector(zoomIn), #selector(zoomOut), #selector(zoomAll), #selector(toggleList), #selector(askJev), #selector(askAgent)].contains(action) { return false }
         switch item.action {
-        case #selector(sweep): return typing || model.canRemoveMarked
-        case #selector(reveal): return model.selected?.placed == true
+        case #selector(sweep):
+            item.title = model.mode == .applications ? L("Remove Application…") : L("Move to Trash")
+            return typing || model.canRemoveMarked
+        case #selector(reveal): return model.shownItem?.placed == true
         case #selector(putBack): return model.isIdle && !model.swept.isEmpty
-        case #selector(scan): return model.isIdle
-        case #selector(goIn): return typing || model.isIdle && !model.duplicates.isShown && model.selected?.opens == true
-        case #selector(showDuplicates): return model.isIdle
-        case #selector(goUp): return typing || model.levels.count > 1 || model.duplicates.isShown
-        case #selector(goBack): return model.levels.count > 1 || model.duplicates.isShown
+        case #selector(scan):
+            item.title = model.mode == .applications ? L("Read the Applications Again") : L("Read the Disk Again")
+            return model.canReadAgain
+        case #selector(goIn): return typing || model.isIdle && model.mode == .map && model.selected?.opens == true
+        case #selector(showMap), #selector(showDuplicates), #selector(showApplications):
+            let mode: Model.Mode = item.action == #selector(showDuplicates) ? .duplicates : item.action == #selector(showApplications) ? .applications : .map
+            item.state = model.mode == mode ? .on : .off
+            // The window comes to the front at any time; the other ones wait until nothing is on its way.
+            return mode == .map || model.isIdle
+        case #selector(goUp): return typing || model.canGoBack
+        case #selector(goBack): return model.canGoBack
         case #selector(zoomIn): return model.isIdle && !model.level.items.isEmpty
         case #selector(zoomOut), #selector(zoomAll): return model.level.lens.isClose
         case #selector(toggleList): item.title = model.showsList ? L("Hide List") : L("Show List"); return true
@@ -159,6 +171,7 @@ import SwiftUI
             $0.item(L("Hide List"), #selector(toggleList), "l", [.command, .option])
             $0.item(L("What Grew"), #selector(showGrowth), "g")
             $0.item(L("Find Duplicates"), #selector(showDuplicates), "d")
+            $0.item(L("Applications"), #selector(showApplications), "u")
             $0.item(L("Read the Disk Again"), #selector(scan), "r")
         }
         menu.menu(L("Go")) {

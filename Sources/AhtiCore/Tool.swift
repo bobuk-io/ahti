@@ -5,6 +5,8 @@ import Foundation
 /// the window asks first, and looks again afterwards: some of these programs report success anyway.
 public enum Tool: String, Sendable, CaseIterable {
     case uv, uvTools, npm, ollama, huggingFace, simulators, systems, androidSDK, docker
+    /// Uninstalls an app that Homebrew installed. It owns no folder on the map: only `Remover.uninstall` runs it.
+    case brew
 
     public var name: String {
         switch self {
@@ -15,6 +17,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .simulators, .systems: L("simctl from Xcode")
         case .androidSDK: "sdkmanager"
         case .docker: "docker"
+        case .brew: "Homebrew"
         }
     }
     public var button: String {
@@ -28,6 +31,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .systems: L("Delete Systems…")
         case .androidSDK: L("Delete from the Android SDK…")
         case .docker: L("Delete the Build Cache…")
+        case .brew: L("Uninstall with Homebrew…")
         }
     }
     public func question(_ n: Int) -> String {
@@ -41,6 +45,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .systems: L(n, "Delete %@ simulator system?|Delete %@ simulator systems?")
         case .androidSDK: L(n, "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?")
         case .docker: L("Delete the Docker build cache?")
+        case .brew: L("Uninstall with Homebrew?")
         }
     }
     public var warning: String {
@@ -55,6 +60,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .systems: L("\(by), but Xcode downloads them again. Simulators with these systems stop working.")
         case .androidSDK: L("\(by), but Android Studio downloads everything again. Emulators on the deleted images stop working.")
         case .docker: L("\(by). All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay.")
+        case .brew: L("\(by): the app is deleted, and Ahti cannot put it back.")
         }
     }
 
@@ -83,6 +89,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .huggingFace: order.wholeMatch(of: /(model|dataset|space)\/[A-Za-z0-9][A-Za-z0-9._\/-]*/) != nil
         case .androidSDK: order.wholeMatch(of: /[a-z][a-z0-9-]*(;[A-Za-z0-9._-]+)*/) != nil
         case .docker: Docker.Endpoint(order: order) != nil
+        case .brew: order.wholeMatch(of: /[a-z0-9][a-z0-9+._@-]*/) != nil
         }
     }
 
@@ -109,6 +116,8 @@ public enum Tool: String, Sendable, CaseIterable {
             dirs.append("\(mise)/shims")
         case .simulators, .systems: return places.xcrun
         case .docker: return places.docker?.program
+        // The folder is the prefix that owns the app, and no other brew will do.
+        case .brew: return ["\(folder)/bin/brew"].first { FileManager.default.isExecutableFile(atPath: $0) }
         case .androidSDK:
             file = "sdkmanager"
             list.append("\(folder)/cmdline-tools/latest/bin/sdkmanager")
@@ -132,11 +141,21 @@ public enum Tool: String, Sendable, CaseIterable {
         case .systems: orders.map { ["simctl", "runtime", "delete", $0] }
         case .androidSDK: [["--sdk_root=\(folder)", "--uninstall"] + orders]
         case .docker: orders.compactMap(Docker.Endpoint.init(order:)).map { Docker.arguments(Docker.prune, at: $0) }
+        case .brew: [["uninstall", "--cask"] + orders]
         }
     }
 
+    /// What `Remover.uninstall` runs, for the person to read before the yes.
+    public func command(_ install: HomebrewInstall) -> String { ([install.brew.path] + arguments([install.cask.name], folder: install.prefix.path).joined()).joined(separator: " ") }
+
     func environment(_ places: Places, program: String, folder: String, env: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         if self == .docker { return Docker.environment(places.home, program: program) }
+        // Nothing of the person's shell, so no option of theirs adds to the command; and it removes this cask only,
+        // not also what it takes for unused.
+        if self == .brew {
+            return ["HOME": places.home, "PATH": "\(folder)/bin:\(folder)/sbin:/usr/bin:/bin:/usr/sbin:/sbin", "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_AUTOREMOVE": "1",
+                    "HOMEBREW_NO_ENV_HINTS": "1", "HOMEBREW_NO_ANALYTICS": "1"]
+        }
         var out = ["HOME": places.home, "PATH": "\((program as NSString).deletingLastPathComponent):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"]
         if self == .androidSDK {
             let java = [env["JAVA_HOME"], "/Applications/Android Studio.app/Contents/jbr/Contents/Home", "/opt/homebrew/opt/openjdk"].compactMap { $0 }
@@ -160,6 +179,7 @@ public enum Tool: String, Sendable, CaseIterable {
         case .systems: Runtimes.look(places, now: now)
         case .androidSDK: android(item, tally, now)
         case .docker: places.docker.map { Docker.inside($0.measure(tally)) }
+        case .brew: nil
         }
     }
 

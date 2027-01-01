@@ -227,7 +227,7 @@ struct Picking {
     }
 }
 
-/// Where the program works. `AHTI_HOME` and `AHTI_APPS` point it at another tree, for tests and demos.
+/// Where the program works. `AHTI_HOME`, `AHTI_APPS` and `AHTI_BREW` point it at another tree, for tests and demos.
 public struct Places: Sendable {
     public var home: String
     public var apps: String
@@ -237,7 +237,9 @@ public struct Places: Sendable {
     public var git: String?
     /// Docker and how it is reached; nil in tests that do not need it.
     public var docker: Docker?
-    public init(home: String, apps: String, xcrun: String? = nil, git: String? = nil, docker: Docker? = nil) { self.home = home; self.apps = apps; self.xcrun = xcrun; self.git = git; self.docker = docker }
+    /// Where Homebrew may be. With no place to look nothing tells how an app was installed.
+    public var brew: [URL]
+    public init(home: String, apps: String, xcrun: String? = nil, git: String? = nil, docker: Docker? = nil, brew: [URL] = []) { self.home = home; self.apps = apps; self.xcrun = xcrun; self.git = git; self.docker = docker; self.brew = brew }
     public static let current: Places = {
         let env = ProcessInfo.processInfo.environment
         // Without Xcode, xcrun would ask the person to install it.
@@ -245,7 +247,8 @@ public struct Places: Sendable {
         let git = (["/opt/homebrew/bin/git", "/usr/local/bin/git"] + (xcode || FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools") ? ["/usr/bin/git"] : [])).first { FileManager.default.isExecutableFile(atPath: $0) }
         let home = env["AHTI_HOME"] ?? NSHomeDirectory()
         return Places(home: home, apps: env["AHTI_APPS"] ?? "/Applications",
-                      xcrun: env["AHTI_HOME"] == nil && xcode ? "/usr/bin/xcrun" : env["AHTI_XCRUN"], git: git, docker: .here(home))
+                      xcrun: env["AHTI_HOME"] == nil && xcode ? "/usr/bin/xcrun" : env["AHTI_XCRUN"], git: git, docker: .here(home),
+                      brew: env["AHTI_HOME"] == nil ? HomebrewDetection.prefixes(environment: env) : [URL(fileURLWithPath: env["AHTI_BREW"] ?? "\(home)/homebrew")])
     }()
     /// The path below the home folder, or nil for anything outside it.
     public func rel(_ path: String) -> String? { path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil }

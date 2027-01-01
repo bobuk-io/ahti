@@ -7,8 +7,6 @@ import SwiftUI
 
 /// What the search for equal files has found and what is chosen there. The marks of the map are another thing.
 @MainActor @Observable final class Duplicates {
-    /// It stands where the map is.
-    var isShown = false
     /// The smallest file to look at, in megabytes, as the person writes it.
     var limit = "\(DuplicateSearch.usual / 1_000_000)"
     var choice = DuplicateChoice()

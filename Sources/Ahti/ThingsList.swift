@@ -108,14 +108,9 @@ struct ThingsList: View {
                         .help(L("Ask Jev about unclear folders: \(model.unknown.count). Names are sent, not the contents."))
                 }
             }
-            HStack(spacing: 8) {
-                Button(L("What Grew")) { model.showGrowth() }
-                    .disabled(!model.scanned)
-                    .help(L("What has changed on the disk between two scans, ⌘G"))
-                Button(L("Duplicates")) { model.showDuplicates() }
-                    .disabled(!model.isIdle)
-                    .help(L("Find files with the same contents, ⌘D. Nothing is read before you start it."))
-            }
+            Button(L("What Grew")) { model.showGrowth() }
+                .disabled(!model.scanned)
+                .help(L("What has changed on the disk between two scans, ⌘G"))
             if !model.suggested.isEmpty {
                 Button(L("Mark What Is Suggested: \(model.suggested.count)")) { model.markSuggested() }
                     .disabled(!model.isIdle)
@@ -217,7 +212,7 @@ struct WorkView: View {
                 if let w = model.work, w.total > 1 { Text(L("\(min(w.done + 1, w.total)) of \(w.total)")).foregroundStyle(tokens.mutedColor).monospacedDigit().contentTransition(.numericText()) }
             }
             if let w = model.work, w.total > 1 { ProgressView(value: Double(w.done), total: Double(w.total)).progressViewStyle(ThickBar()) }
-            if let w = model.work, w.total > 1 {
+            if let w = model.work, w.total > 1 || model.busy == .tool {
                 Button(w.stopping ? L("Stopping…") : L("Stop")) { model.cancel() }
                     .buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette(), height: 24))
                     .keyboardShortcut(.cancelAction).disabled(w.stopping).frame(maxWidth: .infinity, alignment: .trailing)
@@ -231,6 +226,7 @@ struct WorkView: View {
     private var title: String {
         switch model.busy {
         case .restore: L("Putting back “\(model.work?.name ?? "")”")
+        case .tool where model.mode == .applications: L("Homebrew is uninstalling “\(model.work?.name ?? "")”")
         case .tool: L("\(model.level.tool?.name ?? "") is deleting")
         default: L("Moving “\(model.work?.name ?? "")”")
         }

@@ -131,6 +131,33 @@ public enum Rules {
         return opened
     }
 
+    /// Whether an app may be offered for removal: not one of Apple's, which belong to the system, and not Ahti itself.
+    static func isOffered(_ name: String, identifier: String?) -> Bool {
+        let id = (identifier ?? "").lowercased()
+        return application(name, top: false).how != .hide && !id.hasPrefix("com.apple.") && id != "io.bobuk.ahti"
+    }
+
+    /// Whether the program may move this path below the shared applications folder: what stands right in it, or an app
+    /// in a plain folder there. Never a part of an app.
+    static func mayRemoveShared(_ rel: String) -> Bool {
+        let p = rel.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard (1...2).contains(p.count), !p.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." || application($0, top: false).how == .hide }) else { return false }
+        return p.count == 1 || !isPackage(p[0].lowercased()) && p[1].lowercased().hasSuffix(".app")
+    }
+
+    /// Whether a file that belongs to an app may go together with it. `mayRemove` is as strict as ever: only here, for the
+    /// app that the person removes, do its settings and the saved state of its windows count as things.
+    static func mayRemoveWithApp(_ rel: String) -> Bool {
+        let p = rel.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard p.count > 2, p[0] == "Library", let name = p.last?.lowercased(), !name.hasPrefix("."), name.contains("."), !name.contains("com.apple.") else { return false }
+        switch p[1] {
+        case "Preferences": return name.hasSuffix(".plist") && (p.count == 3 || p.count == 4 && p[2] == "ByHost")
+        case "Saved Application State": return p.count == 3 && name.hasSuffix(".savedstate")
+        case "Application Support", "Caches", "Logs", "Containers": return p.count == 3 && mayRemove(rel)
+        default: return false
+        }
+    }
+
     static let cacheNames: Set<String> = ["Cache", "Caches", "Code Cache", "GPUCache", "CachedData", "ShaderCache", "GrShaderCache", "DawnCache",
                                           "CacheStorage", "Crashpad", "CachedExtensionVSIXs"]
     static let privateSupport: Set<String> = ["AddressBook", "CallHistoryDB", "CloudDocs", "Knowledge", "FileProvider", "iCloud", "Dock", "icdd",

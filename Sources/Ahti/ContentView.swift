@@ -24,7 +24,13 @@ struct ContentView: View {
     var body: some View {
         let tokens = theme.tokens
         VStack(spacing: 0) {
-            if model.duplicates.isShown { DuplicatesView(model: model) } else { main(tokens) }
+            ModeBar(model: model)
+            tokens.lineColor.frame(height: 1)
+            switch model.mode {
+            case .map: main(tokens)
+            case .duplicates: DuplicatesView(model: model)
+            case .applications: ApplicationsView(model: model)
+            }
             tokens.lineColor.frame(height: 1)
             ShortcutFooter(hints, palette: theme.pickerPalette, settingsLabel: L("Settings"), settingsHelp: L("Settings · ⌘,"), onSettings: settings)
                 // The window is never narrower than this. Without it the hints ask for the height they would need
@@ -52,7 +58,8 @@ struct ContentView: View {
     }
 
     private var hints: [ShortcutHint] {
-        if model.duplicates.isShown { return [.init("⌘⌫", L("to Trash"), help: "\(L("Move to Trash")), ⌘⌫"), .init("⌘Z", L("put back")), .init("⌘↑", L("to the map"))] }
+        if model.mode == .applications { return [.init("⌘⌫", L("remove…"), help: "\(L("Remove Application…")) ⌘⌫"), .init("⌘Z", L("put back")), .init("⌘↑", L("to the map"))] }
+        if model.mode == .duplicates { return [.init("⌘⌫", L("to Trash"), help: "\(L("Move to Trash")), ⌘⌫"), .init("⌘Z", L("put back")), .init("⌘↑", L("to the map"))] }
         return [.init(L("wheel"), L("zoom")), .init("⌘↓", L("inside"))] + (model.levels.count > 1 ? [.init("⌘↑", L("up"))] : [])
             + [.init(L("space"), L("mark")), model.removal, .init("⌘J", L("agent"))]
     }
@@ -83,6 +90,40 @@ struct ContentView: View {
                 ThingsList(model: model).frame(width: 364 * min(1.3, max(1, scale)))
             }
         }
+    }
+}
+
+extension Model.Mode {
+    var title: String { switch self { case .map: L("Map"); case .duplicates: L("Duplicates"); case .applications: L("Applications") } }
+    var help: String {
+        switch self {
+        case .map: L("Everything big by its size and age, ⌘1")
+        case .duplicates: L("Find files with the same contents, ⌘D. Nothing is read before you start it.")
+        case .applications: L("Remove apps and what they have left in your Library, ⌘U")
+        }
+    }
+}
+
+/// What the window shows. Always in the same place, so the way back is where the way there was.
+struct ModeBar: View {
+    let model: Model
+    @Environment(\.tokens) private var tokens
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Model.Mode.allCases, id: \.self) { mode in
+                let isOn = model.mode == mode
+                Button(mode.title) { model.show(mode) }
+                    .buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette(), prominent: isOn, height: 24))
+                    .help(mode.help)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .disabled(!model.isIdle)
+        .lineLimit(1)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 }
 

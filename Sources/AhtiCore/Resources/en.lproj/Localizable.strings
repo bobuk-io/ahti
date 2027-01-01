@@ -26,12 +26,14 @@
 "Read the disk again · ⌘R" = "Read the disk again · ⌘R";
 "Settings" = "Settings";
 "What Grew" = "What Grew";
-"Duplicates" = "Duplicates";
 "Ahti · %@ free" = "Ahti · %@ free";
+"Remove Application…" = "Remove Application…";
+"Move to Trash" = "Move to Trash";
+"Read the Applications Again" = "Read the Applications Again";
+"Read the Disk Again" = "Read the Disk Again";
 "Hide List" = "Hide List";
 "Show List" = "Show List";
 "Sort Out with %@…" = "Sort Out with %@…";
-"Move to Trash" = "Move to Trash";
 "Show in Finder" = "Show in Finder";
 "Sort Out with an Agent…" = "Sort Out with an Agent…";
 "Ask Jev About Unclear Folders" = "Ask Jev About Unclear Folders";
@@ -40,25 +42,94 @@
 "Zoom Out" = "Zoom Out";
 "Whole Map" = "Whole Map";
 "Find Duplicates" = "Find Duplicates";
-"Read the Disk Again" = "Read the Disk Again";
+"Applications" = "Applications";
 "Go" = "Go";
 "Into Folder" = "Into Folder";
 "Up" = "Up";
 "Back" = "Back";
 "Map" = "Map";
 
+/* ApplicationsView.swift */
+"By Name" = "By Name";
+"By Size" = "By Size";
+"By Folder" = "By Folder";
+"Caches and logs" = "Caches and logs";
+"Data" = "Data";
+"If you install the app again, it starts as new: its choices and window positions are gone." = "If you install the app again, it starts as new: its choices and window positions are gone.";
+"The app makes them again when it needs them. Old logs are gone." = "The app makes them again when it needs them. Old logs are gone.";
+"This can hold documents, projects, history and sign-ins that are nowhere else. Apps from the App Store keep their settings here too." = "This can hold documents, projects, history and sign-ins that are nowhere else. Apps from the App Store keep their settings here too.";
+"Size unknown" = "Size unknown";
+"Running" = "Running";
+"Not running" = "Not running";
+"Unknown whether it runs" = "Unknown whether it runs";
+"Checking…" = "Checking…";
+"To the Trash" = "To the Trash";
+"By Homebrew" = "By Homebrew";
+"Way unknown" = "Way unknown";
+"Not removed here" = "Not removed here";
+"“%@” is running. Close it yourself, then try again. Nothing was changed." = "“%@” is running. Close it yourself, then try again. Nothing was changed.";
+"Nothing was changed." = "Nothing was changed.";
+"Search by name" = "Search by name";
+"Apps · %@" = "Apps · %@";
+"Order of the list" = "Order of the list";
+"No apps to remove" = "No apps to remove";
+"No app has such a name" = "No app has such a name";
+"Looks in /Applications and ~/Applications and one folder deeper. Apple's apps and Ahti are not listed." = "Looks in /Applications and ~/Applications and one folder deeper. Apple's apps and Ahti are not listed.";
+"Could not be read: %@" = "Could not be read: %@";
+"Choose an app" = "Choose an app";
+"Ahti shows what it is, what it has in your Library and how it can go. Nothing moves before you say yes." = "Ahti shows what it is, what it has in your Library and how it can go. Nothing moves before you say yes.";
+"Put Back" = "Put Back";
+"Put back from the Trash, ⌘Z" = "Put back from the Trash, ⌘Z";
+"You are asked once more before anything happens." = "You are asked once more before anything happens.";
+"Try Again" = "Try Again";
+"Move to Trash…" = "Move to Trash…";
+"Path" = "Path";
+"Version" = "Version";
+"Unknown" = "Unknown";
+"Size" = "Size";
+"Measuring…" = "Measuring…";
+"State" = "State";
+"How it goes" = "How it goes";
+"Checking whether Homebrew installed it…" = "Checking whether Homebrew installed it…";
+"To the Trash. It can be put back until you empty the Trash." = "To the Trash. It can be put back until you empty the Trash.";
+"Homebrew installed it as “%@” and uninstalls it. That cannot be undone." = "Homebrew installed it as “%@” and uninstalls it. That cannot be undone.";
+"Unknown, so Ahti does not remove it." = "Unknown, so Ahti does not remove it.";
+"Not here." = "Not here.";
+"Found in your Library · %@" = "Found in your Library · %@";
+"Nothing that surely belongs to this app alone." = "Nothing that surely belongs to this app alone.";
+"Homebrew removes the app. Ahti does not touch these, and they stay unless the cask itself removes them." = "Homebrew removes the app. Ahti does not touch these, and they stay unless the cask itself removes them.";
+"They stay unless you choose them." = "They stay unless you choose them.";
+"Ahti looks only in six places of your Library and takes only what bears exactly the identifier of this app. Other traces may remain." = "Ahti looks only in six places of your Library and takes only what bears exactly the identifier of this app. Other traces may remain.";
+"Not offered: %@" = "Not offered: %@";
+"Looking for its files…" = "Looking for its files…";
+"“%@” is in the Trash" = "“%@” is in the Trash";
+"Moved to the Trash: %@" = "Moved to the Trash: %@";
+"Stayed where they were: %@" = "Stayed where they were: %@";
+"Cancel" = "Cancel";
+"Nothing changes. Return or Esc" = "Nothing changes. Return or Esc";
+"Uninstall for Good" = "Uninstall for Good";
+"Move “%@” to the Trash?" = "Move “%@” to the Trash?";
+"Everything below goes to the Trash and can be put back, with ⌘Z or the button, until you empty the Trash. After that it is gone for good." = "Everything below goes to the Trash and can be put back, with ⌘Z or the button, until you empty the Trash. After that it is gone for good.";
+"App" = "App";
+"Stays, because you did not choose it: %@." = "Stays, because you did not choose it: %@.";
+"Right before the move Ahti looks at each of them again. What has changed stays." = "Right before the move Ahti looks at each of them again. What has changed stays.";
+"Uninstall “%@” with Homebrew?" = "Uninstall “%@” with Homebrew?";
+"Is deleted" = "Is deleted";
+"The command that runs" = "The command that runs";
+"The cask can also name helpers and other files of its own to remove. Ahti itself moves and deletes nothing, also when Homebrew fails: settings, caches and data are not chosen here." = "The cask can also name helpers and other files of its own to remove. Ahti itself moves and deletes nothing, also when Homebrew fails: settings, caches and data are not chosen here.";
+
 /* ContentView.swift */
 "Settings · ⌘," = "Settings · ⌘,";
 "Delete" = "Delete";
-"Cancel" = "Cancel";
 "Not everything marked can be made again" = "Not everything marked can be made again";
 "Not everything is saved in git" = "Not everything is saved in git";
 "Move to Trash Anyway" = "Move to Trash Anyway";
 "Unmark Them" = "Unmark Them";
 "And %@ more." = "And %@ more.";
-"to Trash" = "to Trash";
+"remove…" = "remove…";
 "put back" = "put back";
 "to the map" = "to the map";
+"to Trash" = "to Trash";
 "wheel" = "wheel";
 "zoom" = "zoom";
 "inside" = "inside";
@@ -68,6 +139,10 @@
 "agent" = "agent";
 "Nothing big here" = "Nothing big here";
 "Empty" = "Empty";
+"Duplicates" = "Duplicates";
+"Everything big by its size and age, ⌘1" = "Everything big by its size and age, ⌘1";
+"Find files with the same contents, ⌘D. Nothing is read before you start it." = "Find files with the same contents, ⌘D. Nothing is read before you start it.";
+"Remove apps and what they have left in your Library, ⌘U" = "Remove apps and what they have left in your Library, ⌘U";
 "Bigger than" = "Bigger than";
 "and not used for" = "and not used for";
 "Any time" = "Any time";
@@ -110,8 +185,6 @@
 "%@ file looked at|%@ files looked at" = "%@ file looked at|%@ files looked at";
 "Read from files: %@" = "Read from files: %@";
 "Not compared: %@" = "Not compared: %@";
-"Put Back" = "Put Back";
-"Put back from the Trash, ⌘Z" = "Put back from the Trash, ⌘Z";
 "Nothing marked" = "Nothing marked";
 "Marked %@ of %@" = "Marked %@ of %@";
 "Frees: %@" = "Frees: %@";
@@ -139,7 +212,6 @@
 "The disk does not say what this file shares with others." = "The disk does not say what this file shares with others.";
 "If only this one goes. Files that share blocks free them together." = "If only this one goes. Files that share blocks free them together.";
 "Not checked" = "Not checked";
-"To the Trash" = "To the Trash";
 "Stays" = "Stays";
 "Changed %@" = "Changed %@";
 "%@ name of one file|%@ names of one file, they go together" = "%@ name of one file|%@ names of one file, they go together";
@@ -165,6 +237,10 @@
 "Not put back" = "Not put back";
 "Everything is back." = "Everything is back.";
 "Still in the Trash: %@." = "Still in the Trash: %@.";
+"You stopped before it" = "You stopped before it";
+"The app is running again" = "The app is running again";
+"%@ in the Trash. The space comes free when you empty it." = "%@ in the Trash. The space comes free when you empty it.";
+"It is in the Trash. The space comes free when you empty it." = "It is in the Trash. The space comes free when you empty it.";
 "Stopped. What was not compared to the end is not shown." = "Stopped. What was not compared to the end is not shown.";
 "No file of these groups lies in “%@”, so they stay as they were: %@." = "No file of these groups lies in “%@”, so they stay as they were: %@.";
 "%@ in the Trash. How much emptying it frees is not known." = "%@ in the Trash. How much emptying it frees is not known.";
@@ -239,7 +315,6 @@
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Ask Jev about unclear folders: %@. Names are sent, not the contents.";
 "What has changed on the disk between two scans, ⌘G" = "What has changed on the disk between two scans, ⌘G";
-"Find files with the same contents, ⌘D. Nothing is read before you start it." = "Find files with the same contents, ⌘D. Nothing is read before you start it.";
 "Mark What Is Suggested: %@" = "Mark What Is Suggested: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Marks what the agent suggests to remove. Mark personal things yourself.";
 "Already back" = "Already back";
@@ -252,6 +327,7 @@
 "%@ of %@" = "%@ of %@";
 "Stopping…" = "Stopping…";
 "Putting back “%@”" = "Putting back “%@”";
+"Homebrew is uninstalling “%@”" = "Homebrew is uninstalling “%@”";
 "%@ is deleting" = "%@ is deleting";
 "Moving “%@”" = "Moving “%@”";
 "App removed" = "App removed";
@@ -363,6 +439,44 @@
 "%@ has it open, close it first" = "%@ has it open, close it first";
 "The agent wrote here less than an hour ago, the chat still goes on" = "The agent wrote here less than an hour ago, the chat still goes on";
 
+/* Applications.swift */
+"You can install it again." = "You can install it again.";
+"Homebrew uninstalled “%@”. It is deleted and not in the Trash." = "Homebrew uninstalled “%@”. It is deleted and not in the Trash.";
+"“%@” is deleted, but Homebrew reported an error. %@" = "“%@” is deleted, but Homebrew reported an error. %@";
+"“%@” is deleted, though Homebrew was stopped before its end." = "“%@” is deleted, though Homebrew was stopped before its end.";
+"Homebrew reported no error, but “%@” is still there." = "Homebrew reported no error, but “%@” is still there.";
+"Homebrew did not uninstall “%@”. %@" = "Homebrew did not uninstall “%@”. %@";
+"Stopped. “%@” is still there, but Homebrew may have done a part of its work." = "Stopped. “%@” is still there, but Homebrew may have done a part of its work.";
+"Homebrew took too long and was stopped. “%@” is still there, but a part of the work may be done." = "Homebrew took too long and was stopped. “%@” is still there, but a part of the work may be done.";
+"Ahti itself removed nothing." = "Ahti itself removed nothing.";
+"Ahti does not touch this folder" = "Ahti does not touch this folder";
+"Its description cannot be read, so it is not clear what this app is." = "Its description cannot be read, so it is not clear what this app is.";
+"Strange name" = "Strange name";
+"Several Homebrew installations claim it: %@." = "Several Homebrew installations claim it: %@.";
+"There is no place to look for Homebrew." = "There is no place to look for Homebrew.";
+"Ahti could not check whether Homebrew installed it: “%@” cannot be read." = "Ahti could not check whether Homebrew installed it: “%@” cannot be read.";
+"Homebrew installed it as “%@”, but brew is not at %@." = "Homebrew installed it as “%@”, but brew is not at %@.";
+"It is a part of what the Homebrew cask “%@” installed." = "It is a part of what the Homebrew cask “%@” installed.";
+"The Homebrew cask “%@” names this app, but keeps no link to it." = "The Homebrew cask “%@” names this app, but keeps no link to it.";
+"Also used by %@" = "Also used by %@";
+"Belongs to %@" = "Belongs to %@";
+"Several apps may share it" = "Several apps may share it";
+"macOS says that it belongs to %@" = "macOS says that it belongs to %@";
+"This is a link" = "This is a link";
+"The app has no usable identifier, so nothing tells which files are its own" = "The app has no usable identifier, so nothing tells which files are its own";
+"Cannot be read, so it is not clear whose it is" = "Cannot be read, so it is not clear whose it is";
+"The name is similar, but no app explains it" = "The name is similar, but no app explains it";
+"Not all apps could be looked at, and another one may use it" = "Not all apps could be looked at, and another one may use it";
+"Another app may use it, and its description cannot be read: %@" = "Another app may use it, and its description cannot be read: %@";
+"It is not what macOS keeps here" = "It is not what macOS keeps here";
+"%@ container does not tell whose it is|%@ containers do not tell whose they are" = "%@ container does not tell whose it is|%@ containers do not tell whose they are";
+"This app has changed since the list was read" = "This app has changed since the list was read";
+"How this app was installed has changed. Look at it again." = "How this app was installed has changed. Look at it again.";
+"The app is there again" = "The app is there again";
+"No longer surely a file of this app alone" = "No longer surely a file of this app alone";
+"Changed since the disk was read" = "Changed since the disk was read";
+"Ahti could not find out whether it is running" = "Ahti could not find out whether it is running";
+
 /* Docker.swift */
 "The program docker was not found, so the build cache is not measured." = "The program docker was not found, so the build cache is not measured.";
 "Docker is connected to another computer. Ahti cleans the build cache only on this Mac." = "Docker is connected to another computer. Ahti cleans the build cache only on this Mac.";
@@ -391,7 +505,6 @@
 "%@ file was replaced by another one meanwhile|%@ files were replaced by others meanwhile" = "%@ file was replaced by another one meanwhile|%@ files were replaced by others meanwhile";
 "%@ file or folder disappeared meanwhile|%@ files and folders disappeared meanwhile" = "%@ file or folder disappeared meanwhile|%@ files and folders disappeared meanwhile";
 "%@ file or folder could not be read|%@ files and folders could not be read" = "%@ file or folder could not be read|%@ files and folders could not be read";
-"Ahti does not touch this folder" = "Ahti does not touch this folder";
 "The path leads through a link" = "The path leads through a link";
 "Its contents are only in the cloud now" = "Its contents are only in the cloud now";
 "git keeps this file" = "git keeps this file";
@@ -470,20 +583,19 @@
 /* Named.swift */
 "Unclear path" = "Unclear path";
 "Not found" = "Not found";
-"This is a link" = "This is a link";
 "The files are lost if there are no other copies." = "The files are lost if there are no other copies.";
 
 /* Removal.swift */
 "Only its own program removes this" = "Only its own program removes this";
 "Open it and choose inside" = "Open it and choose inside";
-"Changed since the disk was read" = "Changed since the disk was read";
 "This is a link now" = "This is a link now";
 "The emulator is running, close it first" = "The emulator is running, close it first";
 "macOS did not allow it" = "macOS did not allow it";
+"macOS did not allow it: the app belongs to another user of this Mac or to the system. Finder can move it with a password." = "macOS did not allow it: the app belongs to another user of this Mac or to the system. Finder can move it with a password.";
+"%@ failed" = "%@ failed";
+"%@ did not start" = "%@ did not start";
 "Its place is taken" = "Its place is taken";
 "Did not come back, still in the Trash" = "Did not come back, still in the Trash";
-"Strange name" = "Strange name";
-"%@ failed" = "%@ failed";
 
 /* RemovalSummary.swift */
 "Not everything marked can be made again: %@." = "Not everything marked can be made again: %@.";
@@ -548,8 +660,6 @@
 "Check whether you can download it again." = "Check whether you can download it again.";
 "macOS installer" = "macOS installer";
 "Downloads again from Apple." = "Downloads again from Apple.";
-"App" = "App";
-"You can install it again." = "You can install it again.";
 "pnpm store" = "pnpm store";
 "Packages download when you install." = "Packages download when you install.";
 "iPhone or iPad backup" = "iPhone or iPad backup";
@@ -759,6 +869,7 @@
 "Delete Systems…" = "Delete Systems…";
 "Delete from the Android SDK…" = "Delete from the Android SDK…";
 "Delete the Build Cache…" = "Delete the Build Cache…";
+"Uninstall with Homebrew…" = "Uninstall with Homebrew…";
 "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?" = "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?";
 "Delete %@ uv tool?|Delete %@ uv tools?" = "Delete %@ uv tool?|Delete %@ uv tools?";
 "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?" = "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?";
@@ -768,6 +879,7 @@
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Delete %@ simulator system?|Delete %@ simulator systems?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?";
 "Delete the Docker build cache?" = "Delete the Docker build cache?";
+"Uninstall with Homebrew?" = "Uninstall with Homebrew?";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, but uv downloads the packages again. Ready environments usually stay as they are.";
 "%@, but uv tool install brings the programs back." = "%@, but uv tool install brings the programs back.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, but npm downloads the packages again. Projects stay as they are.";
@@ -777,6 +889,7 @@
 "%@, but Xcode downloads them again. Simulators with these systems stop working." = "%@, but Xcode downloads them again. Simulators with these systems stop working.";
 "%@, but Android Studio downloads everything again. Emulators on the deleted images stop working." = "%@, but Android Studio downloads everything again. Emulators on the deleted images stop working.";
 "%@. All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay." = "%@. All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay.";
+"%@: the app is deleted, and Ahti cannot put it back." = "%@: the app is deleted, and Ahti cannot put it back.";
 "uv tool install brings it back." = "uv tool install brings it back.";
 "Index and service files" = "Index and service files";
 "Ollama model" = "Ollama model";

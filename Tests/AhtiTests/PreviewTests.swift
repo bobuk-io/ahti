@@ -206,7 +206,7 @@ import Testing
         guard let out = ProcessInfo.processInfo.environment["BOBUKKIT_PREVIEW_DIR"] else { return }
         let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" }), d = m.duplicates
         func see(_ name: String, _ size: CGSize = CGSize(width: 1180, height: 780), dark: Bool = false, scale: Double = 1) async throws { try await draw(m, out, "duplicates-" + name, size, dark: dark, scale: scale) }
-        m.showDuplicates()
+        m.show(.duplicates)
         try await see("start")
         var inode: UInt64 = 1
         func file(_ rel: String, _ mb: Double, day n: Int, shared: Bool = false, dark: Bool = false, links: UInt16 = 1) -> DuplicateFile {
@@ -236,6 +236,93 @@ import Testing
         try await see("refused")
         d.finish(DuplicateResult(groups: [], count: count), count); m.note = nil
         try await draw(DuplicatesView(model: m, showsSkips: true).themedSurface(theme(false)).environment(\.tokens, theme(false).tokens), out, "duplicates-none", CGSize(width: 860, height: 760), dark: false)
+    }
+
+    /// Made-up apps, files and a Homebrew that only the picture needs: the list, what an app has, both questions, what went
+    /// wrong, and what is not known. The words that a person decides by are checked too, with no folder for pictures as well.
+    @Test func previewOfApplications() async throws {
+        let out = ProcessInfo.processInfo.environment["BOBUKKIT_PREVIEW_DIR"], isEnglish = AppLanguage.code == "en"
+        let h = try Home(), trash = h.trash, id = "com.acme.tidepool-studio", busy = h.root + "/apps/Lantern.app"
+        let studio = try h.app("apps/Tidepool Studio.app", id), brewed = try h.app("apps/Copperline.app", "com.acme.copperline")
+        try h.app("apps/Lantern.app", "com.acme.lantern"); try h.app("apps/Northwind Suite/Lantern.app", "com.acme.lantern-pro"); try h.app("home/Applications/An App With a Rather Long Name for a Narrow List.app", "com.acme.long")
+        let torn = try h.app("apps/Torn Page.app", "com.acme.torn"), twice = try h.app("apps/Twofold.app", "com.acme.twofold")
+        for rel in ["Preferences/\(id).plist", "Saved Application State/\(id).savedState/w", "Caches/\(id)/c", "Logs/\(id)/a.log", "Application Support/\(id)/projects/one", "Application Support/\(id).beta/x"] { try h.file("Library/\(rel)", 400_000) }
+        try h.note("Library/Containers/\(id)", id); try h.file("Library/Containers/group.\(id)/x"); try h.file("Library/Preferences/com.acme.copperline.plist")
+        // They share one brew, so the last of them says what it does.
+        try h.cask("twofold", twice); try h.cask("twofold-beta", twice); try h.cask("copperline", brewed, script: "echo 'Error: Permission denied @ apply2files' >&2; exit 1")
+        let m = Model(places: h.appPlaces, remover: Remover(places: h.appPlaces) { url in
+            if url.path.hasSuffix("Caches/\(id)") { throw CocoaError(.fileWriteNoPermission) }
+            // Several of its folders have one name.
+            let to = URL(fileURLWithPath: "\(trash)/\(UUID().uuidString)")
+            try FileManager.default.moveItem(at: url, to: to)
+            return to
+        }, key: { "" }, mac: Mac(appName: { _ in nil }, runs: { _ in false }, running: { [Running(path: busy)] }, copies: { _ in [] })), s = m.applications
+        func see(_ name: String, _ words: [String], absent: [String] = [], _ size: CGSize = CGSize(width: 1180, height: 780), dark: Bool = false, scale: Double = 1, kept: Bool = false) async throws {
+            if let out {
+                if kept { try await draw(ApplicationFacts(model: m, showsKept: true).padding(16).frame(minWidth: 420, maxHeight: .infinity, alignment: .top).themedSurface(theme(dark)).environment(\.tokens, theme(dark).tokens), out, "applications-" + name, size, dark: dark, scale: scale, wait: 350) }
+                else { try await draw(m, out, "applications-" + name, size, dark: dark, scale: scale, wait: 350) }
+            }
+            guard isEnglish else { return }
+            // What scrolls is not in the tree of a window that nobody sees, so it is read apart.
+            let inner = VStack { if let q = s.question { ApplicationTerms(model: m, question: q) } else { ApplicationFacts(model: m) }; ForEach(s.shown) { ApplicationRow(app: $0, folder: ($0.path as NSString).deletingLastPathComponent) } }
+            let said = try await spoken(ContentView(model: m, theme: theme(dark)), size) + spoken(inner.environment(\.tokens, theme(dark).tokens), CGSize(width: 700, height: 1400))
+            for w in words { #expect(said.contains { $0.contains(w) }, "\(name): \(w)") }
+            for w in absent { #expect(!said.contains { $0.contains(w) }, "\(name): \(w)") }
+        }
+        func choose(_ path: String) async { m.choose(application: path); await m.applicationsRead() }
+        let narrow = CGSize(width: 860, height: 560)
+        m.show(.applications); await m.applicationsRead()
+        // Believable numbers for the pictures.
+        for (n, app) in s.list.enumerated() { s.change(app.id) { $0.size = app.path == torn ? .unknown : .known([1_840_000_000, 96_000_000, 412_000_000, 7_300_000][n % 4]) } }
+        try await see("list", ["Map", "Duplicates", "Applications", "Search by name", "By Name", "Lantern", "Northwind Suite", "Running", "Size unknown", "Choose an app", "one folder deeper"])
+        await choose(studio)
+        try await see("app", ["Tidepool Studio", "Path", "Not running", "Settings", "Caches and logs", "Data", "They stay unless you choose them.", "Other traces may remain.", "Not offered: 2", "Move to Trash…"])
+        try await see("app-not-offered", [], CGSize(width: 840, height: 980), kept: true)
+        m.toggle(.settings); m.toggle(.caches); m.toggle(.data)
+        try await see("app-dark", ["nowhere else"], dark: true)
+        try await see("app-narrow-large", ["Move to Trash…"], narrow, scale: 1.6)
+        await m.removeMarked()
+        let yes = ["Move “Tidepool Studio” to the Trash?", "can be put back", "Cancel", "Move to Trash", "~/Library/Preferences/\(id).plist"]
+        try await see("question", yes)
+        try await see("question-dark", yes, dark: true)
+        try await see("question-narrow", yes, narrow)
+        try await see("question-large", yes, CGSize(width: 1180, height: 980), scale: 1.6)
+        try await see("question-narrow-large", ["Cancel", "Move to Trash"], narrow, scale: 1.6)
+        await m.removeApplication(try #require(s.question)); await m.applicationsRead()
+        #expect(s.report?.stayed.count == 1)
+        try await see("done", ["“Tidepool Studio” is in the Trash", "Moved to the Trash: 6", "Stayed where they were: 1", "macOS did not allow it", "Put Back"])
+        await choose(busy); await m.removeMarked()
+        try await see("running", ["Close it yourself", "Try Again"])
+        await choose(torn)
+        try await see("unknown", ["Size unknown", "Nothing that surely belongs to this app alone."])
+        await choose(twice)
+        try await see("unclear", ["Unknown, so Ahti does not remove it.", "Several Homebrew installations claim it", "Way unknown"])
+        #expect(!m.canRemoveMarked)
+        await choose(brewed)
+        try await see("brew", ["Homebrew installed it as “copperline”", "That cannot be undone.", "Uninstall with Homebrew…", "Ahti does not touch these"])
+        await m.removeMarked()
+        let command = ["Uninstall “Copperline” with Homebrew?", "It cannot be undone", "past the Trash", "brew uninstall --cask copperline", "Cancel", "Uninstall for Good"]
+        try await see("brew-question", command, absent: ["can be put back"])
+        try await see("brew-question-dark", command, dark: true)
+        try await see("brew-question-narrow-large", ["Cancel", "Uninstall for Good"], narrow, scale: 1.6)
+        await m.removeApplication(try #require(s.question)); await m.applicationsRead()
+        try await see("brew-failed", ["Homebrew did not uninstall “Copperline”. Error: Permission denied @ apply2files. Ahti itself removed nothing."])
+        #expect(FileManager.default.fileExists(atPath: brewed) && h.exists("Library/Preferences/com.acme.copperline.plist"))
+    }
+
+    /// Every label and text that an assistive program would read in the window.
+    func spoken(_ root: some View, _ size: CGSize) async throws -> [String] {
+        _ = NSApplication.shared
+        let host = NSHostingView(rootView: root.environment(\.accessibilityEnabled, true).frame(width: size.width, height: size.height))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(50))
+        host.layoutSubtreeIfNeeded()
+        func value(_ name: String, _ o: NSObject) -> Any? { let s = NSSelectorFromString(name); return o.responds(to: s) ? o.perform(s)?.takeUnretainedValue() : nil }
+        func all(_ o: NSObject, _ depth: Int = 0) -> [NSObject] { depth > 40 ? [] : [o] + (value("accessibilityChildren", o) as? [NSObject] ?? []).flatMap { all($0, depth + 1) } }
+        return all(host).flatMap { o in ["accessibilityLabel", "accessibilityValue", "accessibilityTitle", "accessibilityPlaceholderValue"].compactMap { value($0, o) as? String } }
     }
 
     /// Heaps of things with long and short names, a few of them clones, some at one and the same place.
@@ -303,17 +390,17 @@ import Testing
         try await draw(ThingsList(model: m).frame(width: width).themedSurface(theme(dark)).environment(\.tokens, theme(dark).tokens), out, "list-" + name, CGSize(width: width, height: 660), dark: dark, scale: scale)
     }
 
-    func draw(_ m: Model, _ out: String, _ name: String, _ size: CGSize = CGSize(width: 1180, height: 720), dark: Bool = false, scale: Double = 1) async throws {
-        try await draw(ContentView(model: m, theme: theme(dark)), out, name, size, dark: dark, scale: scale)
+    func draw(_ m: Model, _ out: String, _ name: String, _ size: CGSize = CGSize(width: 1180, height: 720), dark: Bool = false, scale: Double = 1, wait: Int = 700) async throws {
+        try await draw(ContentView(model: m, theme: theme(dark)), out, name, size, dark: dark, scale: scale, wait: wait)
     }
 
-    func draw(_ root: some View, _ out: String, _ name: String, _ size: CGSize, dark: Bool, scale: Double = 1) async throws {
+    func draw(_ root: some View, _ out: String, _ name: String, _ size: CGSize, dark: Bool, scale: Double = 1, wait: Int = 700) async throws {
         _ = NSApplication.shared
         let window = ChromeWindow(contentRect: NSRect(origin: .zero, size: ChromeMetrics.windowSize(forBody: size)), theme: theme(dark), leading: [StripButton(glyph: .back, label: "")],
                                   trailing: [StripButton(glyph: .reload, label: "")], showsTitle: true)
         window.title = "Ahti"
         window.setContent(root.environment(\.panelTextScale, scale))
-        try await Task.sleep(for: .milliseconds(700))
+        try await Task.sleep(for: .milliseconds(wait))
         let view = try #require(window.contentView)
         view.layoutSubtreeIfNeeded()
         // What stands in a window must not make it taller than the person did.

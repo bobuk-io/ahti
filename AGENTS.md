@@ -28,6 +28,12 @@
 - `Docker` works out the connection from files and variables and starts `docker` only with the `--host` of a known socket of
   this Mac (`Docker.isKnown`), again right before a prune. The only command that changes anything there is `docker builder prune`.
   Tests use `FakeDocker`, never a real one.
+- `Model.mode` says what the window shows, and every action looks at it first: what acts on the map does nothing while the map is
+  hidden. A new mode is a case of `Model.Mode`, with its title in `ContentView` and its branch in `removeMarked`, `readAgain` and `shownItem`.
+- `Applications` reads the apps and their files and changes nothing. What is unknown (running, other copies, Homebrew) is a no,
+  never a guess. The app goes first, then each chosen file, and each is checked again. `Rules.mayRemoveWithApp` opens places only
+  for the files of that app; `mayRemove` stays as strict as it is. An app of Homebrew goes only through `Tool.brew` and
+  `Remover.uninstall`, never to the Trash. Tests use a fake `brew` and made-up running programs, never the real ones.
 - What Grew: `Snapshot`, `Growth` and `ScanHistory` (`ScanHistory.swift`) keep finished scans and compare them; `WhatGrew` in the
   app holds the pair on the screen. A path has an exact size, is not there, is under a limit, was not read or was not looked
   at (`Growth.Size`), and only the first two make "new" or "gone": never turn a missing answer into zero. What the walk skips or
@@ -45,8 +51,8 @@
   paths that `Named.find` has checked with the rules and the disk. `Level.pinned` keeps them in the
   list outside the corner. The chat always says what was marked. Agents start only through
   `Advisor.launch`, in its sandbox; what they get is names, folders, sizes and dates.
-- Tests and manual checks use a made-up home folder (`Home` in the tests, `AHTI_HOME` and
-  `AHTI_APPS` for the app), never the real one, and a fake agent, never a real account. Previews:
+- Tests and manual checks use a made-up home folder (`Home` in the tests, `AHTI_HOME`,
+  `AHTI_APPS` and `AHTI_BREW` for the app), never the real one, and a fake agent, never a real account. Previews:
   `BOBUKKIT_PREVIEW_DIR=<dir> swift test --filter Preview` draws the windows on invented things.
 - Design: `docs/design.md`.
 - Version control is spruce (`.spruce/config.toml`): one branch is one task, `spruce commit` has no

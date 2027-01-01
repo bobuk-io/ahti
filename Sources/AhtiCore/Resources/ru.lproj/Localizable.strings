@@ -26,12 +26,14 @@
 "Read the disk again · ⌘R" = "Проверить диск заново · ⌘R";
 "Settings" = "Настройки";
 "What Grew" = "Что выросло";
-"Duplicates" = "Одинаковые файлы";
 "Ahti · %@ free" = "Ahti · свободно %@";
+"Remove Application…" = "Удалить программу…";
+"Move to Trash" = "Убрать в Корзину";
+"Read the Applications Again" = "Перечитать программы";
+"Read the Disk Again" = "Проверить диск заново";
 "Hide List" = "Скрыть список";
 "Show List" = "Показать список";
 "Sort Out with %@…" = "Разобрать с %@…";
-"Move to Trash" = "Убрать в Корзину";
 "Show in Finder" = "Показать в Finder";
 "Sort Out with an Agent…" = "Разобрать с агентом…";
 "Ask Jev About Unclear Folders" = "Спросить Jev о непонятном";
@@ -40,25 +42,94 @@
 "Zoom Out" = "Мельче";
 "Whole Map" = "Вся карта";
 "Find Duplicates" = "Найти одинаковые";
-"Read the Disk Again" = "Проверить диск заново";
+"Applications" = "Программы";
 "Go" = "Переход";
 "Into Folder" = "Внутрь папки";
 "Up" = "Наверх";
 "Back" = "Назад";
 "Map" = "Карта";
 
+/* ApplicationsView.swift */
+"By Name" = "По имени";
+"By Size" = "По размеру";
+"By Folder" = "По папкам";
+"Caches and logs" = "Кэши и журналы";
+"Data" = "Данные";
+"If you install the app again, it starts as new: its choices and window positions are gone." = "Если поставить программу снова, она запустится как новая: её настройки и положение окон пропадут.";
+"The app makes them again when it needs them. Old logs are gone." = "Программа создаст их снова, когда понадобятся. Старые журналы пропадут.";
+"This can hold documents, projects, history and sign-ins that are nowhere else. Apps from the App Store keep their settings here too." = "Здесь могут быть документы, проекты, история и входы в аккаунты, которых больше нигде нет. Программы из App Store хранят здесь и настройки.";
+"Size unknown" = "Размер неизвестен";
+"Running" = "Запущена";
+"Not running" = "Не запущена";
+"Unknown whether it runs" = "Неизвестно, запущена ли";
+"Checking…" = "Проверяю…";
+"To the Trash" = "В Корзину";
+"By Homebrew" = "Через Homebrew";
+"Way unknown" = "Способ неизвестен";
+"Not removed here" = "Здесь не удаляется";
+"“%@” is running. Close it yourself, then try again. Nothing was changed." = "«%@» запущена. Закройте её сами и попробуйте снова. Ничего не изменено.";
+"Nothing was changed." = "Ничего не изменено.";
+"Search by name" = "Поиск по имени";
+"Apps · %@" = "Программы · %@";
+"Order of the list" = "Порядок списка";
+"No apps to remove" = "Нет программ для удаления";
+"No app has such a name" = "Нет программы с таким именем";
+"Looks in /Applications and ~/Applications and one folder deeper. Apple's apps and Ahti are not listed." = "Смотрю в /Applications и ~/Applications и на одну папку глубже. Программы Apple и самого Ahti в списке нет.";
+"Could not be read: %@" = "Не удалось прочитать: %@";
+"Choose an app" = "Выберите программу";
+"Ahti shows what it is, what it has in your Library and how it can go. Nothing moves before you say yes." = "Ahti покажет, что это, что у неё есть в вашей Библиотеке и как её можно удалить. Без вашего согласия ничего не двигается.";
+"Put Back" = "Вернуть";
+"Put back from the Trash, ⌘Z" = "Вернуть из Корзины, ⌘Z";
+"You are asked once more before anything happens." = "Прежде чем что-то произойдёт, Ahti спросит ещё раз.";
+"Try Again" = "Попробовать снова";
+"Move to Trash…" = "Убрать в Корзину…";
+"Path" = "Путь";
+"Version" = "Версия";
+"Unknown" = "Неизвестно";
+"Size" = "Размер";
+"Measuring…" = "Измеряю…";
+"State" = "Состояние";
+"How it goes" = "Как удаляется";
+"Checking whether Homebrew installed it…" = "Проверяю, не поставил ли её Homebrew…";
+"To the Trash. It can be put back until you empty the Trash." = "В Корзину. Её можно вернуть, пока Корзина не очищена.";
+"Homebrew installed it as “%@” and uninstalls it. That cannot be undone." = "Её поставил Homebrew как «%@», он же и удалит. Отменить это нельзя.";
+"Unknown, so Ahti does not remove it." = "Неизвестно, поэтому Ahti её не удаляет.";
+"Not here." = "Не здесь.";
+"Found in your Library · %@" = "Найдено в вашей Библиотеке · %@";
+"Nothing that surely belongs to this app alone." = "Ничего, что точно принадлежит только этой программе.";
+"Homebrew removes the app. Ahti does not touch these, and they stay unless the cask itself removes them." = "Homebrew удаляет программу. Эти файлы Ahti не трогает: они останутся, если их не удалит сам cask.";
+"They stay unless you choose them." = "Они останутся, если вы их не выберете.";
+"Ahti looks only in six places of your Library and takes only what bears exactly the identifier of this app. Other traces may remain." = "Ahti смотрит только в шесть мест вашей Библиотеки и берёт только то, что названо точно идентификатором этой программы. Другие следы могут остаться.";
+"Not offered: %@" = "Не предлагается: %@";
+"Looking for its files…" = "Ищу её файлы…";
+"“%@” is in the Trash" = "«%@» в Корзине";
+"Moved to the Trash: %@" = "Перенесено в Корзину: %@";
+"Stayed where they were: %@" = "Осталось на месте: %@";
+"Cancel" = "Отменить";
+"Nothing changes. Return or Esc" = "Ничего не изменится. Return или Esc";
+"Uninstall for Good" = "Удалить насовсем";
+"Move “%@” to the Trash?" = "Убрать «%@» в Корзину?";
+"Everything below goes to the Trash and can be put back, with ⌘Z or the button, until you empty the Trash. After that it is gone for good." = "Всё, что ниже, уйдёт в Корзину. Пока она не очищена, это можно вернуть: ⌘Z или кнопкой. После очистки всё пропадёт насовсем.";
+"App" = "Программа";
+"Stays, because you did not choose it: %@." = "Останется, потому что вы это не выбрали: %@.";
+"Right before the move Ahti looks at each of them again. What has changed stays." = "Перед самым переносом Ahti проверит всё ещё раз. Что изменилось, останется на месте.";
+"Uninstall “%@” with Homebrew?" = "Удалить «%@» через Homebrew?";
+"Is deleted" = "Будет удалено";
+"The command that runs" = "Команда, которая выполнится";
+"The cask can also name helpers and other files of its own to remove. Ahti itself moves and deletes nothing, also when Homebrew fails: settings, caches and data are not chosen here." = "Cask может назвать для удаления и свои вспомогательные файлы. Сам Ahti ничего не переносит и не удаляет, даже если Homebrew не справится: настройки, кэши и данные здесь не выбраны.";
+
 /* ContentView.swift */
 "Settings · ⌘," = "Настройки · ⌘,";
 "Delete" = "Удалить";
-"Cancel" = "Отменить";
 "Not everything marked can be made again" = "Не всё отмеченное можно создать заново";
 "Not everything is saved in git" = "Не всё сохранено в git";
 "Move to Trash Anyway" = "Всё равно убрать в Корзину";
 "Unmark Them" = "Снять с них отметки";
 "And %@ more." = "И ещё %@.";
-"to Trash" = "в Корзину";
+"remove…" = "удалить…";
 "put back" = "вернуть";
 "to the map" = "к карте";
+"to Trash" = "в Корзину";
 "wheel" = "колесо";
 "zoom" = "масштаб";
 "inside" = "внутрь";
@@ -68,6 +139,10 @@
 "agent" = "агент";
 "Nothing big here" = "Больших вещей нет";
 "Empty" = "Здесь пусто";
+"Duplicates" = "Одинаковые файлы";
+"Everything big by its size and age, ⌘1" = "Всё большое по размеру и давности, ⌘1";
+"Find files with the same contents, ⌘D. Nothing is read before you start it." = "Найти файлы с одинаковым содержимым, ⌘D. Пока вы не начнёте, ничего не читается.";
+"Remove apps and what they have left in your Library, ⌘U" = "Удалить программы и то, что они хранят в вашей Библиотеке, ⌘U";
 "Bigger than" = "Больше";
 "and not used for" = "и не трогали";
 "Any time" = "Любой срок";
@@ -110,8 +185,6 @@
 "%@ file looked at|%@ files looked at" = "Просмотрен %@ файл|Просмотрено %@ файла|Просмотрено %@ файлов";
 "Read from files: %@" = "Прочитано из файлов: %@";
 "Not compared: %@" = "Не сравнивались: %@";
-"Put Back" = "Вернуть";
-"Put back from the Trash, ⌘Z" = "Вернуть из Корзины, ⌘Z";
 "Nothing marked" = "Ничего не отмечено";
 "Marked %@ of %@" = "Отмечено %@ из %@";
 "Frees: %@" = "Освободит: %@";
@@ -139,7 +212,6 @@
 "The disk does not say what this file shares with others." = "Диск не сообщает, что у этого файла общего с другими.";
 "If only this one goes. Files that share blocks free them together." = "Если убрать только его. Файлы с общими блоками освобождают их вместе.";
 "Not checked" = "Не проверен";
-"To the Trash" = "В Корзину";
 "Stays" = "Остаётся";
 "Changed %@" = "Изменён %@";
 "%@ name of one file|%@ names of one file, they go together" = "%@ имя одного файла|%@ имени одного файла, уходят вместе|%@ имён одного файла, уходят вместе";
@@ -165,6 +237,10 @@
 "Not put back" = "Не вернулось";
 "Everything is back." = "Всё на месте.";
 "Still in the Trash: %@." = "В Корзине осталось: %@.";
+"You stopped before it" = "Вы остановили раньше";
+"The app is running again" = "Программа снова запущена";
+"%@ in the Trash. The space comes free when you empty it." = "%@ в Корзине. Место освободится, когда вы её очистите.";
+"It is in the Trash. The space comes free when you empty it." = "Всё в Корзине. Место освободится, когда вы её очистите.";
 "Stopped. What was not compared to the end is not shown." = "Остановлено. То, что не сравнили до конца, не показано.";
 "No file of these groups lies in “%@”, so they stay as they were: %@." = "В «%@» нет ни одного файла из этих групп, они остались как были: %@.";
 "%@ in the Trash. How much emptying it frees is not known." = "%@ в Корзине. Сколько освободит её очистка, неизвестно.";
@@ -239,7 +315,6 @@
 "Talk with an agent about these things, ⌘J. Names, folders, sizes and dates are sent, not the contents." = "Чат с агентом об этих вещах, ⌘J. Уйдут имена, папки, размеры и даты, не содержимое.";
 "Ask Jev about unclear folders: %@. Names are sent, not the contents." = "Спросить Jev о непонятных папках: %@. Уйдут имена, не содержимое.";
 "What has changed on the disk between two scans, ⌘G" = "Что изменилось на диске между двумя проверками, ⌘G";
-"Find files with the same contents, ⌘D. Nothing is read before you start it." = "Найти файлы с одинаковым содержимым, ⌘D. Пока вы не начнёте, ничего не читается.";
 "Mark What Is Suggested: %@" = "Отметить предложенное: %@";
 "Marks what the agent suggests to remove. Mark personal things yourself." = "Отметит то, что агент предлагает убрать. Личное отмечайте сами.";
 "Already back" = "Уже на месте";
@@ -252,6 +327,7 @@
 "%@ of %@" = "%@ из %@";
 "Stopping…" = "Останавливаю…";
 "Putting back “%@”" = "Возвращаю «%@»";
+"Homebrew is uninstalling “%@”" = "Homebrew удаляет «%@»";
 "%@ is deleting" = "Удаляет %@";
 "Moving “%@”" = "Убираю «%@»";
 "App removed" = "Программа удалена";
@@ -363,6 +439,44 @@
 "%@ has it open, close it first" = "Сейчас открыто программой %@, сначала закройте её";
 "The agent wrote here less than an hour ago, the chat still goes on" = "Агент писал сюда меньше часа назад, разговор ещё идёт";
 
+/* Applications.swift */
+"You can install it again." = "Её можно установить заново.";
+"Homebrew uninstalled “%@”. It is deleted and not in the Trash." = "Homebrew удалил «%@». Программа удалена насовсем, в Корзине её нет.";
+"“%@” is deleted, but Homebrew reported an error. %@" = "«%@» удалена, но Homebrew сообщил об ошибке. %@";
+"“%@” is deleted, though Homebrew was stopped before its end." = "«%@» удалена, хотя Homebrew остановлен раньше, чем закончил.";
+"Homebrew reported no error, but “%@” is still there." = "Homebrew не сообщил об ошибке, но «%@» на месте.";
+"Homebrew did not uninstall “%@”. %@" = "Homebrew не удалил «%@». %@";
+"Stopped. “%@” is still there, but Homebrew may have done a part of its work." = "Остановлено. «%@» на месте, но часть работы Homebrew мог сделать.";
+"Homebrew took too long and was stopped. “%@” is still there, but a part of the work may be done." = "Homebrew работал слишком долго и остановлен. «%@» на месте, но часть работы может быть сделана.";
+"Ahti itself removed nothing." = "Сам Ahti ничего не удалял.";
+"Ahti does not touch this folder" = "Эту папку Ahti не трогает";
+"Its description cannot be read, so it is not clear what this app is." = "Её описание не читается, поэтому непонятно, что это за программа.";
+"Strange name" = "Странное имя";
+"Several Homebrew installations claim it: %@." = "На неё претендуют несколько установок Homebrew: %@.";
+"There is no place to look for Homebrew." = "Негде искать Homebrew.";
+"Ahti could not check whether Homebrew installed it: “%@” cannot be read." = "Не удалось проверить, поставил ли её Homebrew: «%@» не читается.";
+"Homebrew installed it as “%@”, but brew is not at %@." = "Её поставил Homebrew как «%@», но brew нет по пути %@.";
+"It is a part of what the Homebrew cask “%@” installed." = "Это часть того, что поставил cask «%@» из Homebrew.";
+"The Homebrew cask “%@” names this app, but keeps no link to it." = "Cask «%@» из Homebrew называет эту программу, но ссылки на неё не хранит.";
+"Also used by %@" = "Этим пользуется и %@";
+"Belongs to %@" = "Принадлежит %@";
+"Several apps may share it" = "Это могут делить несколько программ";
+"macOS says that it belongs to %@" = "macOS говорит, что это принадлежит %@";
+"This is a link" = "Это ссылка";
+"The app has no usable identifier, so nothing tells which files are its own" = "У программы нет пригодного идентификатора, поэтому непонятно, какие файлы её";
+"Cannot be read, so it is not clear whose it is" = "Не читается, поэтому непонятно, чьё это";
+"The name is similar, but no app explains it" = "Имя похоже, но ни одна программа его не объясняет";
+"Not all apps could be looked at, and another one may use it" = "Посмотреть удалось не все программы, и этим может пользоваться другая";
+"Another app may use it, and its description cannot be read: %@" = "Этим может пользоваться другая программа, чьё описание не читается: %@";
+"It is not what macOS keeps here" = "macOS хранит здесь не такое";
+"%@ container does not tell whose it is|%@ containers do not tell whose they are" = "%@ контейнер не говорит, чей он|%@ контейнера не говорят, чьи они|%@ контейнеров не говорят, чьи они";
+"This app has changed since the list was read" = "Программа изменилась с тех пор, как прочитан список";
+"How this app was installed has changed. Look at it again." = "Способ установки программы изменился. Посмотрите на неё ещё раз.";
+"The app is there again" = "Программа снова на месте";
+"No longer surely a file of this app alone" = "Уже не точно, что это файл только этой программы";
+"Changed since the disk was read" = "Изменилось после проверки диска";
+"Ahti could not find out whether it is running" = "Не удалось узнать, запущена ли она";
+
 /* Docker.swift */
 "The program docker was not found, so the build cache is not measured." = "Программа docker не найдена, поэтому кэш сборок не измерен.";
 "Docker is connected to another computer. Ahti cleans the build cache only on this Mac." = "Docker подключён к другому компьютеру. Ahti чистит кэш сборок только на этом Mac.";
@@ -391,7 +505,6 @@
 "%@ file was replaced by another one meanwhile|%@ files were replaced by others meanwhile" = "%@ файл за это время подменили другим|%@ файла за это время подменили другими|%@ файлов за это время подменили другими";
 "%@ file or folder disappeared meanwhile|%@ files and folders disappeared meanwhile" = "%@ файл или папка за это время исчезли|%@ файла и папки за это время исчезли|%@ файлов и папок за это время исчезли";
 "%@ file or folder could not be read|%@ files and folders could not be read" = "%@ файл или папку не удалось прочитать|%@ файла и папки не удалось прочитать|%@ файлов и папок не удалось прочитать";
-"Ahti does not touch this folder" = "Эту папку Ahti не трогает";
 "The path leads through a link" = "Путь ведёт через ссылку";
 "Its contents are only in the cloud now" = "Содержимое теперь только в облаке";
 "git keeps this file" = "Этот файл хранится в git";
@@ -470,20 +583,19 @@
 /* Named.swift */
 "Unclear path" = "Непонятный путь";
 "Not found" = "Не найдено";
-"This is a link" = "Это ссылка";
 "The files are lost if there are no other copies." = "Файлы пропадут, если других копий нет.";
 
 /* Removal.swift */
 "Only its own program removes this" = "Это убирает только своя программа";
 "Open it and choose inside" = "Откройте и выберите внутри";
-"Changed since the disk was read" = "Изменилось после проверки диска";
 "This is a link now" = "Теперь это ссылка";
 "The emulator is running, close it first" = "Эмулятор запущен, сначала закройте его";
 "macOS did not allow it" = "macOS не разрешила";
+"macOS did not allow it: the app belongs to another user of this Mac or to the system. Finder can move it with a password." = "macOS не разрешила: программа принадлежит системе или другому пользователю этого Mac. Finder может перенести её с паролем.";
+"%@ failed" = "%@ не справился";
+"%@ did not start" = "%@ не запустился";
 "Its place is taken" = "Место уже занято";
 "Did not come back, still in the Trash" = "Не вернулось, осталось в Корзине";
-"Strange name" = "Странное имя";
-"%@ failed" = "%@ не справился";
 
 /* RemovalSummary.swift */
 "Not everything marked can be made again: %@." = "Не всё отмеченное можно создать заново: %@.";
@@ -548,8 +660,6 @@
 "Check whether you can download it again." = "Проверьте, можно ли скачать его снова.";
 "macOS installer" = "Установщик macOS";
 "Downloads again from Apple." = "Скачается с сайта Apple.";
-"App" = "Программа";
-"You can install it again." = "Её можно установить заново.";
 "pnpm store" = "Хранилище pnpm";
 "Packages download when you install." = "Пакеты скачаются при установке.";
 "iPhone or iPad backup" = "Резервная копия iPhone или iPad";
@@ -759,6 +869,7 @@
 "Delete Systems…" = "Удалить системы…";
 "Delete from the Android SDK…" = "Удалить из Android SDK…";
 "Delete the Build Cache…" = "Удалить кэш сборок…";
+"Uninstall with Homebrew…" = "Удалить через Homebrew…";
 "Remove %@ package from the uv cache?|Remove %@ packages from the uv cache?" = "Убрать из кэша uv %@ пакет?|Убрать из кэша uv %@ пакета?|Убрать из кэша uv %@ пакетов?";
 "Delete %@ uv tool?|Delete %@ uv tools?" = "Удалить %@ программу uv?|Удалить %@ программы uv?|Удалить %@ программ uv?";
 "Remove %@ package from the npm cache?|Remove %@ packages from the npm cache?" = "Убрать из кэша npm %@ пакет?|Убрать из кэша npm %@ пакета?|Убрать из кэша npm %@ пакетов?";
@@ -768,6 +879,7 @@
 "Delete %@ simulator system?|Delete %@ simulator systems?" = "Удалить %@ систему симуляторов?|Удалить %@ системы симуляторов?|Удалить %@ систем симуляторов?";
 "Delete %@ part of the Android SDK?|Delete %@ parts of the Android SDK?" = "Удалить %@ часть Android SDK?|Удалить %@ части Android SDK?|Удалить %@ частей Android SDK?";
 "Delete the Docker build cache?" = "Удалить кэш сборок Docker?";
+"Uninstall with Homebrew?" = "Удалить через Homebrew?";
 "%@, but uv downloads the packages again. Ready environments usually stay as they are." = "%@, но uv скачает пакеты снова. Готовые окружения обычно не страдают.";
 "%@, but uv tool install brings the programs back." = "%@, но программы ставятся снова командой uv tool install.";
 "%@, but npm downloads the packages again. Projects stay as they are." = "%@, но npm скачает пакеты снова. Проекты не пострадают.";
@@ -777,6 +889,7 @@
 "%@, but Xcode downloads them again. Simulators with these systems stop working." = "%@, но Xcode скачает их снова. Симуляторы на этих системах перестанут запускаться.";
 "%@, but Android Studio downloads everything again. Emulators on the deleted images stop working." = "%@, но Android Studio скачает всё снова. Эмуляторы на удалённых образах перестанут запускаться.";
 "%@. All build cache that is not in use is deleted for good, and the next builds take longer. Images, containers and volumes stay." = "%@. Весь неиспользуемый кэш сборок удалится навсегда, и следующие сборки пройдут дольше. Образы, контейнеры и тома останутся.";
+"%@: the app is deleted, and Ahti cannot put it back." = "%@: программа удаляется насовсем, и вернуть её Ahti не сможет.";
 "uv tool install brings it back." = "Поставится снова через uv tool install.";
 "Index and service files" = "Указатель и служебное";
 "Ollama model" = "Модель Ollama";

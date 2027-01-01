@@ -1,6 +1,7 @@
 @testable import Ahti
 @testable import AhtiCore
 import BobukCore
+import AppKit
 import BobukUI
 import Foundation
 import Testing
@@ -230,8 +231,8 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         m.level.items = try ["Movies", "old/scene"].map { var it = try h.item($0, care: .own); (it.bytes, it.frees) = (1_000_000, 1_000_000); return it }
         m.level.scale = Scale(low: 1000, high: 1e9)
         let map = m.level.items
-        m.showDuplicates()
-        #expect(m.duplicates.isShown && !m.duplicates.isKnown && m.duplicates.least == 10_000_000 && !m.canRemoveMarked)
+        m.show(.duplicates)
+        #expect(m.mode == .duplicates && !m.duplicates.isKnown && m.duplicates.least == 10_000_000 && !m.canRemoveMarked)
         m.duplicates.limit = "nothing"; await m.findDuplicates()
         #expect(m.duplicates.least == nil && !m.duplicates.isKnown)
         m.duplicates.limit = "0,3"
@@ -263,13 +264,179 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         await m.findDuplicates()
         #expect(m.duplicates.choice.groups.isEmpty && m.duplicates.isKnown)
         m.up()
-        #expect(!m.duplicates.isShown && m.levels.count == 1)
+        #expect(m.mode == .map && m.levels.count == 1)
+    }
+
+    /// The model with the made-up apps read.
+    func withApps(_ h: Home, running: @escaping @Sendable () -> [Running]? = { [] }) async -> Model {
+        let m = Model(places: h.appPlaces, remover: Remover(places: h.appPlaces, trash: h.remover.trash), key: { "" }, mac: Mac(appName: { _ in nil }, runs: { _ in false }, running: running, copies: { _ in [] }))
+        m.show(.applications)
+        await m.applicationsRead()
+        return m
+    }
+
+    /// The main way of the whole mode: choose, look, say yes, and take it back.
+    @Test func anAppGoesToTheTrashWithWhatWasChosenAndComesBack() async throws {
+        let h = try Home(), id = "com.acme.tool", path = try h.app("apps/Tool.app", id)
+        try h.file("Library/Preferences/\(id).plist"); try h.file("Library/Caches/\(id)/c"); try h.file("Library/Application Support/\(id)/d")
+        let m = await withApps(h), s = m.applications
+        // The map knows the app and a cache in its folder.
+        var known = try h.item("Library/Caches/\(id)/c"); known.bytes = 2_000_000_000
+        m.level.items = [known]
+        m.choose(application: path)
+        await m.applicationsRead()
+        #expect(s.selected?.method == .trash && s.selected?.size.bytes ?? 0 > 0 && s.files?.found.count == 3)
+        #expect(s.chosen.isEmpty && s.chosenFiles.isEmpty, "nothing is chosen in advance")
+        m.toggle(.settings); m.toggle(.caches)
+        await m.removeMarked()
+        let question = try #require(s.question)
+        guard case .trash(_, let files) = question else { Issue.record("not the Trash"); return }
+        #expect(files.map(\.kind) == [.settings, .caches] && m.swept.isEmpty && h.exists("Library/Preferences/\(id).plist"))
+        // No is the end of it.
+        m.up()
+        #expect(s.question == nil && m.mode == .applications)
+        await m.removeApplication(question)
+        #expect(FileManager.default.fileExists(atPath: path) && m.swept.isEmpty)
+        await m.removeMarked()
+        await m.removeApplication(try #require(s.question))
+        await m.applicationsRead()
+        #expect(!FileManager.default.fileExists(atPath: path) && !h.exists("Library/Caches/\(id)") && h.exists("Library/Application Support/\(id)/d"))
+        #expect(s.report?.moved.count == 3 && s.report?.stayed.isEmpty == true && s.list.isEmpty && m.level.items.isEmpty)
+        await m.undo()
+        await m.applicationsRead()
+        #expect(FileManager.default.fileExists(atPath: path) && h.exists("Library/Preferences/\(id).plist") && h.exists("Library/Caches/\(id)/c"))
+        #expect(s.list.map(\.path) == [path] && m.swept.isEmpty && m.levels[0].items.map(\.id) == [known.id] && m.note == "Everything is back.")
+    }
+
+    /// The app has gone, one of its files could not: both are said, and the app that runs does not go at all.
+    @Test func aPartThatStaysIsSaid() async throws {
+        let h = try Home(), id = "com.acme.tool", path = try h.app("apps/Tool.app", id), runs = h.root + "/runs", trash = h.remover.trash
+        try h.file("Library/Preferences/\(id).plist"); try h.file("Library/Caches/\(id)/c")
+        let m = Model(places: h.appPlaces, remover: Remover(places: h.appPlaces) { url in
+            if url.lastPathComponent == id { throw CocoaError(.fileWriteNoPermission) }
+            return try trash(url)
+        }, key: { "" }, mac: Mac(appName: { _ in nil }, runs: { _ in false }, running: { FileManager.default.fileExists(atPath: runs) ? [Running(path: path)] : [] }, copies: { _ in [] }))
+        m.show(.applications); await m.applicationsRead()
+        m.choose(application: path); await m.applicationsRead()
+        m.toggle(.settings); m.toggle(.caches)
+        try h.file("../runs", 1)
+        await m.askToRemoveApplication()
+        #expect(m.applications.doubt == .runs && m.applications.question == nil && m.applications.chosen.count == 2)
+        // The person has closed it and tries again; it starts once more before the yes.
+        try FileManager.default.removeItem(atPath: runs)
+        await m.askToRemoveApplication()
+        let question = try #require(m.applications.question)
+        try h.file("../runs", 1)
+        await m.removeApplication(question)
+        await m.applicationsRead()
+        #expect(m.applications.doubt == .runs && m.swept.isEmpty && m.applications.report == nil && h.exists("Library/Preferences/\(id).plist"))
+        try FileManager.default.removeItem(atPath: runs)
+        m.toggle(.settings); m.toggle(.caches)
+        await m.askToRemoveApplication()
+        await m.removeApplication(try #require(m.applications.question))
+        #expect(m.applications.report?.moved.count == 2 && m.applications.report?.stayed.map(\.path) == ["\(h.places.home)/Library/Caches/\(id)"] && h.exists("Library/Caches/\(id)/c"))
+        #expect(m.swept.last?.count == 2)
+    }
+
+    /// What is pressed acts on what is seen: no key reaches the map behind the apps.
+    @Test func keysActOnlyOnTheModeThatIsShown() async throws {
+        _ = NSApplication.shared
+        let h = try Home(), path = try h.app("apps/Tool.app", "com.acme.tool")
+        try h.file("Library/Caches/tool/x"); try h.file("Library/Caches/tool/old/y")
+        let m = await withApps(h)
+        let suite = "io.bobuk.ahti.test5", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let app = AppDelegate(model: m, theme: ThemeStore(defaults: defaults, appliesToApplication: false), adviser: Adviser(model: m, preferences: AgentChatPreferences(defaults: defaults), folder: h.dir.url) { throw CancellationError() })
+        let window = try #require(app.map.prepare())
+        let items = app.makeMenu().bar.items.flatMap { $0.submenu?.items ?? [] }
+        func item(_ action: Selector) throws -> NSMenuItem { try #require(items.first { $0.action == action }) }
+        var it = try h.item("Library/Caches/tool"); it.bytes = 2_000_000_000; it.idle = 400
+        m.level.items = [it]; m.level.least = 0; m.level.rest = 0; m.selection = it.id; m.toggle(it)
+        let map = [#selector(AppDelegate.zoomIn), #selector(AppDelegate.zoomOut), #selector(AppDelegate.zoomAll), #selector(AppDelegate.toggleList), #selector(AppDelegate.goIn), #selector(AppDelegate.askAgent), #selector(AppDelegate.askJev)]
+        #expect(m.canSweep && !m.canRemoveMarked && m.shownItem == nil)
+        for action in map {
+            #expect(!app.validateMenuItem(try item(action)))
+            app.perform(action)
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!m.level.lens.isClose && m.showsList && m.levels.count == 1 && m.isIdle)
+        // Cmd-Delete asks about the app that is chosen, and never about the marked cache.
+        m.choose(application: path); await m.applicationsRead()
+        let sweep = try item(#selector(AppDelegate.sweep))
+        #expect(app.validateMenuItem(sweep) && sweep.title == "Remove Application…" && m.shownItem?.path == path)
+        await m.removeMarked()
+        #expect(m.applications.question != nil && h.exists("Library/Caches/tool/x") && !m.canRemoveMarked)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(window.title == "Applications")
+        m.up(); m.up()
+        #expect(m.mode == .map && m.level.items.count == 1 && app.validateMenuItem(sweep) && sweep.title == "Move to Trash")
+        #expect(app.validateMenuItem(try item(#selector(AppDelegate.goIn))))
+    }
+
+    /// A fake brew only: it gets exactly one cask, after its own question and a new look at who owns the app.
+    @Test func homebrewUninstallsOnlyItsOwnAppAfterItsOwnYes() async throws {
+        let h = try Home(), id = "com.acme.tool", path = try h.app("apps/Tool.app", id)
+        try h.file("Library/Preferences/\(id).plist")
+        try h.cask("acme-tool", path, script: "env | grep -c '^HOMEBREW_NO_AUTOREMOVE=1' >> '\(h.root)/brew.log'; rm -rf '\(path)' '\(h.root)/brew/Caskroom/acme-tool'")
+        let m = await withApps(h), s = m.applications
+        m.choose(application: path); await m.applicationsRead()
+        m.toggle(.settings)
+        #expect(s.chosen.isEmpty && s.files?.found.count == 1, "nothing to choose beside Homebrew")
+        let app = try #require(s.selected)
+        await m.removeMarked()
+        let question = try #require(s.question)
+        guard case .homebrew = question else { Issue.record("not Homebrew"); return }
+        // A yes to another question is no yes, and no is no.
+        await m.removeApplication(.trash(app, []))
+        #expect(s.question == question)
+        m.keepApplication()
+        await m.removeApplication(question)
+        #expect(h.brewed == nil && FileManager.default.fileExists(atPath: path))
+        // The cask has let the app go between the question and the yes: neither brew nor the Trash.
+        await m.removeMarked()
+        let record = h.root + "/brew/Caskroom/acme-tool"
+        try FileManager.default.moveItem(atPath: record, toPath: h.root + "/aside")
+        await m.removeApplication(question)
+        await m.applicationsRead()
+        #expect(h.brewed == nil && FileManager.default.fileExists(atPath: path) && m.swept.isEmpty && s.doubt != nil && s.selected?.method == .trash)
+        try FileManager.default.moveItem(atPath: h.root + "/aside", toPath: record)
+        await m.readAgain(); await m.applicationsRead()
+        await m.removeMarked()
+        await m.removeApplication(try #require(s.question))
+        await m.applicationsRead()
+        #expect(h.brewed == "\(h.root)/brew/bin/brew uninstall --cask acme-tool\n1\n")
+        #expect(s.list.isEmpty && m.swept.isEmpty && h.exists("Library/Preferences/\(id).plist") && m.note?.hasPrefix("Homebrew uninstalled “Tool”.") == true, "\(m.note ?? "")")
+    }
+
+    /// Whatever goes wrong with brew, the disk says what has happened, and nothing else is tried.
+    @Test(arguments: ["error", "silent", "late", "cancel", "timeout"])
+    func aFailedUninstallHasNoSecondWay(_ kind: String) async throws {
+        let h = try Home(), id = "com.acme.tool", path = try h.app("apps/Tool.app", id)
+        try h.file("Library/Preferences/\(id).plist")
+        try h.cask("acme-tool", path, script: ["error": "echo 'Warning: old' >&2; echo 'Error: the cask is busy' >&2; exit 1", "silent": "exit 0", "late": "rm -rf '\(path)'; echo 'Error: no receipt' >&2; exit 1"][kind] ?? "sleep 30")
+        let m = await withApps(h)
+        m.choose(application: path); await m.applicationsRead()
+        await m.removeMarked()
+        let question = try #require(m.applications.question)
+        if kind == "timeout" { m.brewLimit = 0.3 }
+        let work = Task { await m.removeApplication(question) }
+        if kind == "cancel" {
+            while h.brewed == nil { try await Task.sleep(for: .milliseconds(10)) }
+            m.cancel()
+        }
+        await work.value
+        await m.applicationsRead()
+        let said = ["error": "Homebrew did not uninstall “Tool”. Error: the cask is busy", "silent": "Homebrew reported no error, but “Tool” is still there.", "late": "“Tool” is deleted, but Homebrew reported an error. Error: no receipt",
+                    "cancel": "Stopped. “Tool” is still there", "timeout": "Homebrew took too long and was stopped."]
+        #expect(m.note?.hasPrefix(said[kind]!) == true, "\(m.note ?? "")")
+        #expect(FileManager.default.fileExists(atPath: path) == (kind != "late") && m.applications.list.count == (kind == "late" ? 0 : 1))
+        #expect(h.exists("Library/Preferences/\(id).plist") && m.swept.isEmpty && m.isIdle && h.brewed?.split(separator: "\n").count == 1)
     }
 
     @Test func aStoppedSearchShowsNothing() async throws {
         let h = try Home(), m = model(h)
         for n in ["a", "b"] { try h.write(n, Data("same".utf8)) }
-        m.duplicates.limit = "0"; m.showDuplicates()
+        m.duplicates.limit = "0"; m.show(.duplicates)
         await m.findDuplicates()
         m.keep(.oldest)
         #expect(m.duplicates.choice.marked.count == 1)
@@ -277,7 +444,7 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         while m.busy != .duplicates { await Task.yield() }
         m.up()
         await search
-        #expect(m.isIdle && m.duplicates.isShown && !m.duplicates.isKnown && m.duplicates.choice.groups.isEmpty && !m.canRemoveMarked && m.note?.hasPrefix("Stopped.") == true)
+        #expect(m.isIdle && m.mode == .duplicates && !m.duplicates.isKnown && m.duplicates.choice.groups.isEmpty && !m.canRemoveMarked && m.note?.hasPrefix("Stopped.") == true)
     }
 
     @Test func somethingStaysInEveryGroup() throws {

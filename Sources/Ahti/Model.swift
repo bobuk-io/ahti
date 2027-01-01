@@ -48,7 +48,11 @@ struct Level {
 }
 
 @MainActor @Observable final class Model {
-    enum Busy: Equatable { case scan, look(String), sweep, restore, tool, ask, git, duplicates }
+    enum Busy: Equatable { case scan, look(String), sweep, restore, tool, ask, git, duplicates, application }
+    /// What the window shows. What acts on the map, acts only while the map is there.
+    enum Mode: CaseIterable { case map, duplicates, applications }
+
+    private(set) var mode = Mode.map
 
     private(set) var levels: [Level] = [Level(items: [], least: 1_000_000_000, rest: 183, scale: .whole)]
     private(set) var busy: Busy? { didSet { if !mayProbe { probe.stop() } } }
@@ -117,7 +121,17 @@ struct Level {
     let duplicates = Duplicates()
     /// What the map had of the files that left from there, to put back exactly that.
     private var taken: [Item.ID: Taken] = [:]
-    private struct Taken { var shown: Item? }
+    private struct Taken { var shown: [Item] }
+
+    /// The list of apps and what the person has chosen there.
+    let applications = ApplicationsState()
+    private let apps: Applications
+    @ObservationIgnored private var appReader: Task<Void, Never>?
+    @ObservationIgnored private var appLooker: Task<Void, Never>?
+    @ObservationIgnored private var appProbe = Tally()
+    @ObservationIgnored private var uninstaller: Task<Result<Uninstalled, AppDoubt>, Never>?
+    /// The longest that Homebrew may take; the tests are in a hurry.
+    @ObservationIgnored var brewLimit: TimeInterval = 600
 
     init(places: Places = .current, remover: Remover? = nil, key: @escaping @Sendable () -> String = JevKey.read, mac: Mac = .live) {
         self.places = places
@@ -126,6 +140,7 @@ struct Level {
         self.key = key
         self.mac = mac
         history = WhatGrew(places: places)
+        apps = Applications(places: places, running: mac.running, copies: mac.copies)
     }
     func named(_ it: Item) -> Item { mac.named(it) }
 
@@ -462,7 +477,7 @@ struct Level {
 
     /// Back to the level with this number; the folder one came from stays selected.
     func up(to n: Int? = nil) {
-        if duplicates.isShown { return leaveDuplicates() }
+        if mode != .map { return leave() }
         if isReading { return cancel() }
         let n = n ?? levels.count - 2
         guard isIdle, n >= 0, n < levels.count - 1 else { return }
@@ -472,7 +487,7 @@ struct Level {
     }
 
     /// Stops the reading, or the removal after the thing that is on its way.
-    func cancel() { progress.stop(); duplicates.stop(); work?.stopping = true }
+    func cancel() { progress.stop(); duplicates.stop(); uninstaller?.cancel(); work?.stopping = true }
 
     private func read<T: Sendable>(_ kind: Busy, _ work: @escaping @Sendable (Tally) -> T?) async -> T? {
         let progress = Tally()
@@ -538,6 +553,7 @@ struct Level {
 
     func undo() async {
         guard isIdle, let last = swept.popLast() else { return }
+        applications.question = nil
         let remover = remover
         note = nil
         busy = .restore
@@ -556,21 +572,227 @@ struct Level {
         note = Self.say(refused, L("Not put back")) ?? (left.isEmpty ? L("Everything is back.") : L("Still in the Trash: \(left.count)."))
         work = nil
         busy = nil
+        if mode == .applications { applications.report = nil; readApplications() }
+    }
+
+    // MARK: Modes
+
+    /// Nothing changes the mode while something is being read or moved.
+    func show(_ new: Mode) {
+        guard isIdle, new != mode else { return }
+        note = nil
+        applications.question = nil
+        if mode == .applications { appReader?.cancel(); appProbe.stop() }
+        mode = new
+        if new == .applications { readApplications() }
+    }
+    /// One step back, to the map at last; a running search is stopped first, and a question is answered with no.
+    private func leave() {
+        if busy == .duplicates { return cancel() }
+        if applications.question != nil { return keepApplication() }
+        show(.map)
+    }
+
+    /// The button and the key that remove act on what is on the screen. For an app they only ask.
+    func removeMarked() async {
+        switch mode {
+        case .map: await sweep()
+        case .duplicates: await sweepDuplicates()
+        case .applications: await askToRemoveApplication()
+        }
+    }
+    var canRemoveMarked: Bool {
+        switch mode { case .map: canSweep; case .duplicates: canSweepDuplicates; case .applications: canRemoveApplication }
+    }
+
+    var canGoBack: Bool { mode != .map || levels.count > 1 }
+    /// The disk for the map, the folders with apps for the apps. A search for duplicates starts only with its own button.
+    var canReadAgain: Bool { isIdle && mode != .duplicates }
+    func readAgain() async {
+        switch mode {
+        case .map: await scan()
+        case .duplicates: break
+        case .applications: if isIdle, applications.question == nil { note = nil; readApplications(fresh: true) }
+        }
+    }
+    /// What Finder is to show.
+    var shownItem: Item? { switch mode { case .map: selected; case .duplicates: nil; case .applications: applications.selected?.item } }
+
+    // MARK: Apps
+
+    /// Reads the list again. Sizes and ways of removal come after it, one by one, and give way to every action. What is
+    /// known about an app that has not changed stays, unless the person wants it `fresh`.
+    func readApplications(fresh: Bool = false) {
+        let before = appReader
+        before?.cancel()
+        appProbe.stop()
+        let probe = Tally()
+        appProbe = probe
+        appReader = Task {
+            await before?.value
+            await learnApplications(probe, fresh: fresh)
+        }
+    }
+    /// For the tests: waits until the list and the files of the chosen app are known.
+    func applicationsRead() async { await appReader?.value; await appLooker?.value }
+
+    private func learnApplications(_ probe: Tally, fresh: Bool) async {
+        let apps = apps, state = applications
+        let got = await offMain { apps.list() }
+        if Task.isCancelled { return }
+        state.take(got, fresh: fresh)
+        if let app = state.selected, state.files == nil { findFiles(of: app) }
+        func mayGoOn() async -> Bool {
+            while !Task.isCancelled, !isIdle { try? await Task.sleep(for: .milliseconds(50)) }
+            return !Task.isCancelled
+        }
+        for app in state.list where app.method == nil {
+            guard await mayGoOn() else { return }
+            let method = await offMain(.utility) { apps.method(of: app) }
+            if Task.isCancelled { return }
+            state.change(app.id) { $0.method = method }
+        }
+        for app in state.list where app.size == .asking {
+            guard await mayGoOn() else { return }
+            let bytes = await offMain(.utility) { apps.size(app.path, progress: probe) }
+            if Task.isCancelled || probe.stopped { return }
+            state.change(app.id) { $0.size = bytes.map { .known($0) } ?? .unknown }
+        }
+    }
+
+    /// Nothing of the app is chosen in advance, whatever was chosen for another one.
+    func choose(application id: InstalledApp.ID?) {
+        guard isIdle, applications.question == nil, id != applications.selection else { return }
+        applications.select(id)
+        appLooker?.cancel()
+        if let app = applications.selected { findFiles(of: app) }
+    }
+    private func findFiles(of app: InstalledApp) {
+        let apps = apps, state = applications
+        appLooker?.cancel()
+        appLooker = Task {
+            var files = await offMain { apps.files(of: app) }
+            guard !Task.isCancelled, state.selection == app.id else { return }
+            state.files = files
+            // The one that is looked at does not wait for its turn in the list.
+            if app.method == nil {
+                let method = await offMain { apps.method(of: app) }
+                if Task.isCancelled { return }
+                state.change(app.id) { $0.method = method }
+            }
+            let sizes = files.found
+            let (bytes, own) = await offMain { (sizes.map { apps.size($0.item.path, progress: Tally()) }, app.size == .asking ? apps.size(app.path, progress: Tally()) : nil) }
+            guard !Task.isCancelled, state.selection == app.id else { return }
+            if let own { state.change(app.id) { $0.size = .known(own) } }
+            for (i, n) in bytes.enumerated() { files.found[i].size = n.map { .known($0) } ?? .unknown; files.found[i].item.bytes = n ?? 0; files.found[i].item.frees = n ?? 0 }
+            state.files = files
+        }
+    }
+    func toggle(_ kind: AppFiles.Kind) {
+        guard isIdle, applications.question == nil, applications.offers(kind) else { return }
+        applications.chosen.formSymmetricDifference([kind])
+    }
+
+    var canRemoveApplication: Bool {
+        isIdle && mode == .applications && applications.question == nil && applications.files != nil && applications.selected?.method?.isKnown == true
+    }
+    /// Looks again and then asks, also after the person has closed the app. Moves nothing.
+    func askToRemoveApplication() async {
+        guard canRemoveApplication, let app = applications.selected, let method = app.method else { return }
+        let apps = apps
+        note = nil
+        busy = .application
+        let doubt = await offMain { apps.doubt(app, expects: method) }
+        busy = nil
+        applications.change(app.id) { if doubt == .runs { $0.runs = true } else if doubt == nil { $0.runs = false } }
+        applications.doubt = doubt
+        if case .why = doubt { readApplications(fresh: true) }
+        guard doubt == nil else { return }
+        switch method {
+        case .trash: applications.question = .trash(app, applications.chosenFiles)
+        case .homebrew(let install): applications.question = .homebrew(app, install)
+        case .unknown, .refused: break
+        }
+    }
+    /// The answer no, which is also the one that Return gives.
+    func keepApplication() { applications.question = nil }
+
+    /// The answer yes to exactly this question. A yes to the Trash is no yes to Homebrew, and the other way around.
+    func removeApplication(_ question: ApplicationsState.Question) async {
+        guard isIdle, mode == .applications, applications.question == question else { return }
+        applications.question = nil
+        applications.doubt = nil
+        switch question {
+        case .trash(let app, let files): await sweep(app, files)
+        case .homebrew(let app, let install): await uninstall(app, install)
+        }
+        // An app that is still there is looked at from the start.
+        readApplications(fresh: applications.selected != nil)
+    }
+
+    /// The app first: when it stays, all of it stays.
+    private func sweep(_ app: InstalledApp, _ files: [AppFiles.File]) async {
+        let apps = apps, remover = remover
+        note = nil
+        busy = .sweep
+        work = Work(name: app.name, total: files.count + 1)
+        var moved: [Moved] = [], stayed: [ApplicationsState.Report.Stayed] = []
+        func went(_ m: Moved) { moved.append(m); left(m.item, comesBack: true); work?.done += 1; work?.bytes += m.item.bytes }
+        switch await offMain(.userInitiated, { remover.sweep(app, by: apps) }) {
+        case .failure(let doubt): applications.doubt = doubt
+        case .success(let m):
+            went(m)
+            for file in files {
+                work?.name = file.item.name
+                if work?.stopping == true { stayed.append(.init(path: file.item.path, why: L("You stopped before it"))); continue }
+                switch await offMain(.userInitiated, { remover.sweep(file, of: app, by: apps) }) {
+                case .success(let m): went(m)
+                case .failure(.runs): stayed.append(.init(path: file.item.path, why: L("The app is running again"))); work?.done += 1
+                case .failure(.why(let why)): stayed.append(.init(path: file.item.path, why: why)); work?.done += 1
+                }
+            }
+            swept.append(moved)
+            applications.select(nil)
+            applications.report = .init(name: app.name, moved: moved.map(\.item.path), stayed: stayed)
+            let size = Amount.size(moved.reduce(0) { $0 + $1.item.bytes }), isKnown = app.size.bytes != nil && files.allSatisfy { $0.size.bytes != nil }
+            note = isKnown ? L("\(size) in the Trash. The space comes free when you empty it.") : L("It is in the Trash. The space comes free when you empty it.")
+        }
+        work = nil
+        busy = nil
+    }
+
+    private func uninstall(_ app: InstalledApp, _ install: HomebrewInstall) async {
+        let apps = apps, remover = remover, limit = brewLimit
+        note = nil
+        busy = .tool
+        work = Work(name: app.name, total: 1)
+        let task = Task { await remover.uninstall(app, install, by: apps, limit: limit) }
+        uninstaller = task
+        switch await task.value {
+        case .failure(let doubt): applications.doubt = doubt
+        case .success(let got):
+            if got.gone { left(app.item, comesBack: false); applications.select(nil) }
+            note = got.text(app.name)
+            free = places.free
+        }
+        uninstaller = nil
+        work = nil
+        busy = nil
+    }
+
+    /// What has gone leaves the map too, with all that the map knew inside of it.
+    private func left(_ it: Item, comesBack: Bool) {
+        func isInside(_ path: String) -> Bool { path == it.path || path.hasPrefix(it.path + "/") }
+        if let n = levels.firstIndex(where: { $0.folder.map { isInside($0.path) } == true }) { levels.removeSubrange(n...) }
+        let shown = levels.flatMap(\.items).filter { isInside($0.path) }
+        if comesBack { taken[it.id] = Taken(shown: shown) }
+        drop(it)
+        for x in shown { for n in levels.indices { levels[n].items.removeAll { $0.id == x.id } }; if selection == x.id { selection = nil } }
     }
 
     // MARK: Equal files
 
-    /// The button and the key that remove act on what is on the screen.
-    func removeMarked() async { if duplicates.isShown { await sweepDuplicates() } else { await sweep() } }
-    var canRemoveMarked: Bool { duplicates.isShown ? canSweepDuplicates : canSweep }
     var canSweepDuplicates: Bool { isIdle && !duplicates.choice.marked.isEmpty }
-
-    func showDuplicates() { if isIdle { note = nil; duplicates.isShown = true } }
-    /// Back to the map; a running search is stopped first.
-    private func leaveDuplicates() {
-        if busy == .duplicates { return cancel() }
-        if isIdle { note = nil; duplicates.isShown = false }
-    }
 
     /// Only the button starts it. What was found before goes, with all marks.
     func findDuplicates() async {
@@ -624,7 +846,7 @@ struct Level {
             switch await remover.sweep(file, keeping: sure, by: search, progress: progress) {
             case .stopped: break jobs
             case .moved(let m):
-                taken[m.item.id] = Taken(shown: levels.lazy.flatMap(\.items).first { $0.id == m.item.path })
+                taken[m.item.id] = Taken(shown: levels.lazy.flatMap(\.items).first { $0.id == m.item.path }.map { [$0] } ?? [])
                 drop(m.item)
                 duplicates.choice.moved(file.id)
                 moved.append(m)
@@ -646,10 +868,11 @@ struct Level {
         busy = nil
     }
 
-    /// A file that left from the groups comes back to its group, and to the map only when it stood there.
+    /// What left from the groups or from the apps comes back to the map only as what stood there, and a file to its group.
     private func returned(_ it: Item) {
         guard let known = taken.removeValue(forKey: it.id) else { return putBack(it) }
-        if let shown = known.shown { putBack(shown) } else { for n in levels.indices { shift(n, it) { $0.bytes += it.bytes; $0.frees += it.frees } } }
+        for n in levels.indices { shift(n, it) { $0.bytes += it.bytes; $0.frees += it.frees } }
+        known.shown.forEach(stand)
         duplicates.choice.back(it.id)
     }
 
@@ -847,10 +1070,14 @@ struct Level {
     }
 
     private func putBack(_ it: Item) {
-        let parent = (it.path as NSString).deletingLastPathComponent
-        for n in levels.indices {
-            shift(n, it) { $0.bytes += it.bytes; $0.frees += it.frees }
-            let parent = it.shownIn ?? parent
+        for n in levels.indices { shift(n, it) { $0.bytes += it.bytes; $0.frees += it.frees } }
+        stand(it)
+    }
+
+    /// On every level where it belongs.
+    private func stand(_ it: Item) {
+        let parent = it.shownIn ?? (it.path as NSString).deletingLastPathComponent
+        for n in levels.indices where !levels[n].items.contains(where: { $0.id == it.id }) {
             let home = n == 0 ? !levels[0].items.contains { it.path.hasPrefix($0.path + "/") } : levels[n].folder?.path == parent
             if home, it.bytes >= UInt64(levels[n].scale.low) || levels[n].pinned.contains(it.id) {
                 levels[n].items.append(it)
@@ -888,6 +1115,10 @@ struct Mac: Sendable {
     var runs: @MainActor @Sendable ([String]) -> Bool
     /// Whether an app with this identifier is on the Mac; nil when macOS gave no clear answer.
     var installed: @MainActor @Sendable (String) -> Bool? = { _ in nil }
+    /// Everything that runs; nil when macOS gives no answer, and then no app goes.
+    var running: @Sendable () -> [Running]? = { nil }
+    /// The paths of all apps with this identifier; nil when macOS gives no clear answer.
+    var copies: @Sendable (String) -> [String]? = { _ in nil }
 
     static let live = Mac(
         appName: { id in NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } },
@@ -898,6 +1129,16 @@ struct Mac: Sendable {
             if let urls = LSCopyApplicationURLsForBundleIdentifier(id as CFString, &failure)?.takeRetainedValue() { return CFArrayGetCount(urls) > 0 ? true : nil }
             guard let error = failure?.takeRetainedValue() else { return nil }
             return CFErrorGetDomain(error) as String == NSOSStatusErrorDomain && CFErrorGetCode(error) == Int(kLSApplicationNotFoundErr) ? false : nil
+        },
+        running: {
+            // The files tell of helpers, and the workspace of apps that macOS has started from a made-up place.
+            Running.files().map { $0 + NSWorkspace.shared.runningApplications.map { Running(path: $0.bundleURL?.path ?? "", id: $0.bundleIdentifier) } }
+        },
+        copies: { id in
+            var failure: Unmanaged<CFError>?
+            if let urls = LSCopyApplicationURLsForBundleIdentifier(id as CFString, &failure)?.takeRetainedValue() as? [URL] { return urls.map(\.path) }
+            guard let error = failure?.takeRetainedValue() else { return nil }
+            return CFErrorGetDomain(error) as String == NSOSStatusErrorDomain && CFErrorGetCode(error) == Int(kLSApplicationNotFoundErr) ? [] : nil
         })
 
     @MainActor func checked(_ owner: Owner) -> Owner { owner.checked(named: { appName($0) != nil }, installed: { installed($0) }, runs: { runs($0) }) }
