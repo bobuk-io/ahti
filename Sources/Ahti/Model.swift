@@ -75,7 +75,12 @@ struct Level {
     private(set) var work: Work?
     struct Work: Equatable { var name: String, done = 0, total: Int, bytes: UInt64 = 0, stopping = false }
     /// One sentence about the last action.
-    var note: String?
+    var note: String? { didSet { isNoteAboutTrash = false } }
+    /// The note tells of a move to the Trash or back; whoever writes such a note says so after it.
+    private var isNoteAboutTrash = false
+    /// Put Back stands beside the note of the apps only when the note is about the Trash: brew's has no way back,
+    /// whatever else can still be taken back with Cmd-Z.
+    var offersPutBack: Bool { isNoteAboutTrash && !swept.isEmpty && applications.selected == nil }
     /// Things waiting for the person's yes: their program has no way back.
     var asksTool = false
     /// The thing pointed at, shared by the map and the list.
@@ -570,6 +575,7 @@ struct Level {
         }
         if !left.isEmpty { swept.append(left) }
         note = Self.say(refused, L("Not put back")) ?? (left.isEmpty ? L("Everything is back.") : L("Still in the Trash: \(left.count)."))
+        isNoteAboutTrash = true
         work = nil
         busy = nil
         if mode == .applications { applications.report = nil; readApplications() }
@@ -756,6 +762,7 @@ struct Level {
             applications.report = .init(name: app.name, moved: moved.map(\.item.path), stayed: stayed)
             let size = Amount.size(moved.reduce(0) { $0 + $1.item.bytes }), isKnown = app.size.bytes != nil && files.allSatisfy { $0.size.bytes != nil }
             note = isKnown ? L("\(size) in the Trash. The space comes free when you empty it.") : L("It is in the Trash. The space comes free when you empty it.")
+            isNoteAboutTrash = true
         }
         work = nil
         busy = nil

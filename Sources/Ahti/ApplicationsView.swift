@@ -325,7 +325,7 @@ struct ApplicationDetail: View {
             if let note = model.note {
                 HStack(alignment: .firstTextBaseline) {
                     Text(note).scaledFont(size: 12).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    if !model.swept.isEmpty, state.report != nil || state.selected == nil { Button(L("Put Back")) { Task { await model.undo() } }.buttonStyle(QuietButtonStyle(palette: palette, height: 24)).disabled(!model.isIdle).help(L("Put back from the Trash, ⌘Z")).fixedSize() }
+                    if model.offersPutBack { Button(L("Put Back")) { Task { await model.undo() } }.buttonStyle(QuietButtonStyle(palette: palette, height: 24)).disabled(!model.isIdle).help(L("Put back from the Trash, ⌘Z")).fixedSize() }
                 }
             }
             if let doubt = state.doubt { Alarm(text: doubt.text(state.selected?.name ?? ""), role: .warning) }

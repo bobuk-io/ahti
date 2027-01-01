@@ -408,6 +408,48 @@ extension OnTheMainThread { @MainActor @Suite struct ModelTests {
         #expect(s.list.isEmpty && m.swept.isEmpty && h.exists("Library/Preferences/\(id).plist") && m.note?.hasPrefix("Homebrew uninstalled “Tool”.") == true, "\(m.note ?? "")")
     }
 
+    /// What brew has deleted is not in the Trash, so nothing beside that note offers to put an earlier thing back.
+    @Test func putBackIsNotOfferedBesideAHomebrewUninstall() async throws {
+        let h = try Home(), path = try h.app("apps/Tool.app", "com.acme.tool"), cache = "Library/Caches/other"
+        try h.file("\(cache)/x")
+        try h.cask("acme-tool", path, script: "rm -rf '\(path)' '\(h.root)/brew/Caskroom/acme-tool'")
+        let m = await withApps(h)
+        m.show(.map)
+        m.level.items = try await shown(h, [cache]).level.items
+        m.level.least = 0; m.level.rest = 0
+        await m.sweep()
+        #expect(m.swept.count == 1 && !h.exists(cache))
+        m.show(.applications); await m.applicationsRead()
+        m.choose(application: path); await m.applicationsRead()
+        await m.removeMarked()
+        await m.removeApplication(try #require(m.applications.question))
+        await m.applicationsRead()
+        #expect(m.note?.hasPrefix("Homebrew uninstalled “Tool”.") == true && m.applications.selected == nil, "\(m.note ?? "")")
+        #expect(!m.offersPutBack && m.swept.count == 1)
+        await m.undo()
+        #expect(h.exists("\(cache)/x") && m.swept.isEmpty && !FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func putBackIsOfferedWhileAnAppOrAPartOfItIsInTheTrash() async throws {
+        let h = try Home(), id = "com.acme.tool", path = try h.app("apps/Tool.app", id)
+        try h.file("Library/Preferences/\(id).plist")
+        let m = await withApps(h)
+        m.choose(application: path); await m.applicationsRead()
+        m.toggle(.settings)
+        await m.removeMarked()
+        await m.removeApplication(try #require(m.applications.question))
+        await m.applicationsRead()
+        #expect(m.offersPutBack && m.swept.last?.count == 2)
+        // The stop waits for the main thread, which the return gives up only when its first step is on its way.
+        let stop = Task { m.cancel() }
+        await m.undo()
+        await stop.value
+        await m.applicationsRead()
+        #expect(m.note == "Still in the Trash: 1." && m.applications.report == nil && m.offersPutBack, "\(m.note ?? "")")
+        await m.undo()
+        #expect(FileManager.default.fileExists(atPath: path) && m.swept.isEmpty && !m.offersPutBack)
+    }
+
     /// Whatever goes wrong with brew, the disk says what has happened, and nothing else is tried.
     @Test(arguments: ["error", "silent", "late", "cancel", "timeout"])
     func aFailedUninstallHasNoSecondWay(_ kind: String) async throws {
