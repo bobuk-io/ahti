@@ -72,6 +72,7 @@ import Testing
         defer { defaults.removePersistentDomain(forName: "io.bobuk.ahti.preview") }
         let store = theme(false), prefs = AgentChatPreferences(defaults: defaults, defaultAgent: .codex)
         try await draw(SettingsView(theme: store, preferences: prefs, asksAgent: false), out, "settings", CGSize(width: 480, height: 1000), dark: false)
+        try await draw(SettingsView(theme: store, preferences: prefs, asksAgent: false), out, "settings-large", CGSize(width: 480, height: 1200), dark: false, scale: 1.6)
         let h = try Home(), adviser = Adviser(model: Model(places: h.places, remover: h.remover, key: { "" }), preferences: prefs, folder: h.dir.url) { throw CancellationError() }
         try await draw(AgentChatView(session: adviser.session, agent: "Codex", intro: Adviser.intro, emptyTitle: L("What shall we sort out?"), starters: Adviser.starters, tokens: store.tokens)
             .themedSurface(store), out, "chat", CGSize(width: 480, height: 580), dark: false)
@@ -274,6 +275,8 @@ import Testing
         m.show(.applications); await m.applicationsRead()
         // Believable numbers for the pictures.
         for (n, app) in s.list.enumerated() { s.change(app.id) { $0.size = app.path == torn ? .unknown : .known([1_840_000_000, 96_000_000, 412_000_000, 7_300_000][n % 4]) } }
+        // macOS takes a third of a second for the icon of an app that has just been made; the pictures wait for them.
+        if out != nil { for app in s.list { _ = await IconStore.shared.image(for: .file(path: app.path)) } }
         try await see("list", ["Map", "Duplicates", "Applications", "Search by name", "By Name", "Lantern", "Northwind Suite", "Running", "Size unknown", "Choose an app", "one folder deeper"])
         await choose(studio)
         try await see("app", ["Tidepool Studio", "Path", "Not running", "Settings", "Caches and logs", "Data", "They stay unless you choose them.", "Other traces may remain.", "Not offered: 2", "Move to Trash…"])

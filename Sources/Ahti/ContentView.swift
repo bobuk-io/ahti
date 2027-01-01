@@ -9,6 +9,8 @@ extension EnvironmentValues {
 }
 
 extension Care {
+    /// The same in every theme, for on the map the colour alone tells the kinds apart. The theme has no role for a kind, and
+    /// its success, link and warning inks run together: in Amber link is warning, in Rosé Pine it is success.
     var color: Color {
         switch self { case .regen: .green; case .app: .blue; case .own: .orange; case .unknown: .gray }
     }
@@ -181,7 +183,7 @@ struct Reading: View {
         VStack(spacing: 12) {
             ProgressView().controlSize(.large)
             Text(Amount.size(model.count.bytes)).scaledFont(size: 20, weight: .semibold).monospacedDigit()
-            Text(title).foregroundStyle(tokens.mutedColor).monospacedDigit()
+            Text(title).scaledFont(size: 13).foregroundStyle(tokens.mutedColor).monospacedDigit()
             if case .look = model.busy { Button(L("Stop")) { model.cancel() }.buttonStyle(QuietButtonStyle(palette: tokens.pickerPalette())).keyboardShortcut(.cancelAction) }
         }
     }
@@ -270,18 +272,18 @@ struct SettingsView: View {
             ThemedSection(L("Agent"), tokens: tokens) {
                 AgentSettingsSection(preferences: preferences, tokens: tokens, showsSandbox: false, autoProbe: asksAgent)
                 Text(L("Until you choose a model and effort, Ahti takes the small model (Luna for Codex, Haiku for Claude, Flash for Gemini) and Low. The agent works in a sandbox: it cannot change files on the disk or read your documents, projects and keys. The talk goes through your own account with the agent."))
-                    .font(.system(size: 12)).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
+                    .scaledFont(size: 12).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
             }
             ThemedSection("Jev", tokens: tokens) {
                 SecureField(L("Key"), text: $key, prompt: Text(JevKey.fromShell == nil ? L("Paste the key") : L("Taken from TYPESAFE_API_KEY"))).textFieldStyle(.roundedBorder).labelsHidden()
                 HStack {
-                    Text(note).foregroundStyle(tokens.mutedColor)
+                    Text(note).scaledFont(size: 13).foregroundStyle(tokens.mutedColor)
                     Spacer()
                     Button(L("Delete")) { save("", L("The key is deleted.")) }.buttonStyle(quiet)
                     Button(L("Save")) { save(key, L("The key is in the Keychain.")) }.buttonStyle(quiet).disabled(key.isEmpty)
                 }
                 Text(L("Jev names unclear folders only when you ask. It gets the name of the folder, the name of the folder above it and up to twelve names inside. The contents of files, documents, downloads, photos and videos are not sent."))
-                    .font(.system(size: 12)).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
+                    .scaledFont(size: 12).foregroundStyle(tokens.mutedColor).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(20)

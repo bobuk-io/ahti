@@ -254,7 +254,7 @@ struct DuplicateCard: View {
             .padding(.horizontal, 4)
             LazyVStack(spacing: 0) {
                 ForEach(group.files) { f in
-                    DuplicateRow(file: f, folder: model.places.rel(f.folder).map { "~/" + $0 } ?? "~", marked: choice.marked.contains(f.id), doubt: choice.doubts[f.id] != nil,
+                    DuplicateRow(file: f, folder: model.places.short(f.folder), marked: choice.marked.contains(f.id), doubt: choice.doubts[f.id] != nil,
                                  why: choice.doubts[f.id] ?? choice.refusals[f.id], locked: !model.isIdle || !choice.mayToggle(f.id)) { model.toggle(f) }
                         .contextMenu { Button(L("Show in Finder")) { model.reveal(f.item) } }
                     if f.id != group.files.last?.id { tokens.lineColor.frame(height: 1).padding(.horizontal, 12) }

@@ -93,10 +93,10 @@ public enum Advisor {
         coder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         for (i, it) in items.enumerated() {
             let folder = it.shownIn ?? (it.path as NSString).deletingLastPathComponent
-            let line = Line(n: i + 1, name: short(it.name), in: folder == places.home ? "~" : places.rel(folder).map { "~/" + $0 } ?? folder,
+            let line = Line(n: i + 1, name: short(it.name), in: places.short(folder),
                             size: Amount.size(it.bytes), idle_days: it.by == .unknown ? nil : it.idle, is: it.what, care: it.care.rawValue,
                             marked: marked.contains(it.id) ? true : nil, contains: inside[it.id].map { $0.map(short) }, git: reports[it.id].map { long($0.words) },
-                            project: homes[it.id].map { h in "\(places.rel(h.root).map { "~/" + $0 } ?? h.root): \(long(h.words))" })
+                            project: homes[it.id].map { h in "\(places.short(h.root)): \(long(h.words))" })
             guard let data = try? coder.encode(line), let text = String(data: data, encoding: .utf8), used + data.count + 1 <= room else {
                 out.left = items.count - i
                 break

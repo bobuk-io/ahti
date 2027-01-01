@@ -160,6 +160,9 @@ struct WhatGrewView: View {
                 Text(note).scaledFont(size: 12).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
         }
+        // As for the other texts of the app: without it they ask for the height they would need with no width at all.
+        // The window is never narrower than this.
+        .frame(minWidth: 520)
         .themedSurface(theme)
         .environment(\.tokens, tokens)
         .confirmationDialog(question, isPresented: Binding(get: { asks != nil }, set: { if !$0 { asks = nil } })) {
@@ -300,7 +303,7 @@ struct GrowthCard: View {
             MonoLabel(title, size: 10, tracking: 1.4).foregroundStyle(tokens.mutedColor).padding(.horizontal, 4)
             LazyVStack(spacing: 0) {
                 ForEach(changes) { c in
-                    GrowthRow(change: c, name: model.name(of: c.path), folder: model.places.rel(c.path).map { "~/" + $0 } ?? c.path)
+                    GrowthRow(change: c, name: model.name(of: c.path), folder: model.places.short(c.path))
                     if c.id != changes.last?.id { tokens.lineColor.frame(height: 1).padding(.horizontal, 12) }
                 }
             }

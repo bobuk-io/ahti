@@ -182,6 +182,7 @@ struct MapView: View {
 
     private func handle(_ plot: Plot, _ level: Level) -> some View {
             Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                // One size at every text scale: the names keep clear of exactly this handle (`MapWords.controls`).
                 .font(.caption.weight(.bold)).foregroundStyle(tokens.panelColor)
                 .frame(width: 26, height: 26)
                 .background(tokens.accentColor, in: Circle())
@@ -274,7 +275,7 @@ struct MapView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(it.name).scaledFont(size: 13, weight: .semibold).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Text(Amount.size(it.bytes)).monospacedDigit()
+                Text(Amount.size(it.bytes)).scaledFont(size: 13).monospacedDigit()
             }
             Text("\(it.what). \(Words.since(it)).").scaledFont(size: 12)
             if it.shares { Text(L("Frees \(Words.frees(it.frees)): some of the files are clones and share space with others.")).scaledFont(size: 12) }

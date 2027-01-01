@@ -1,3 +1,4 @@
+import BobukCore
 import Darwin
 import Foundation
 
@@ -303,7 +304,7 @@ extension Agent {
     /// back is found on the disk: "-Users-me-my-app" is "~/my-app" or "~/my/app", whichever is there.
     static func place(_ name: String, home: String) -> (name: String, path: String, found: Bool) {
         if name.contains("%2F"), let path = name.removingPercentEncoding {
-            let short = path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+            let short = AppPaths.abbreviated(path, home: home)
             let found = FileManager.default.fileExists(atPath: path)
             return ((path as NSString).lastPathComponent, found ? short : (short as NSString).deletingLastPathComponent, found)
         }
@@ -325,8 +326,8 @@ extension Agent {
             for (n, p) in near { if rest == p { return "\(dir)/\(n)" }; if let got = walk("\(dir)/\(n)", rest.dropFirst(p.count + 1)) { return got } }
             return nil
         }
-        if let path = walk(home, rest) { return ((path as NSString).lastPathComponent, "~" + path.dropFirst(home.count), true) }
-        return (String(last.rest), last.dir == home ? "~" : "~" + last.dir.dropFirst(home.count), false)
+        if let path = walk(home, rest) { return ((path as NSString).lastPathComponent, AppPaths.abbreviated(path, home: home), true) }
+        return (String(last.rest), AppPaths.abbreviated(last.dir, home: home), false)
     }
 
     // MARK: Versions

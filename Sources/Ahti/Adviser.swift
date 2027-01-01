@@ -50,7 +50,7 @@ import SwiftUI
     }
     private var place: String {
         guard let f = model.level.folder else { return "the whole Mac" }
-        return "inside " + (model.places.rel(f.path).map { "~/" + $0 } ?? f.path)
+        return "inside " + model.places.short(f.path)
     }
 
     private func first(_ text: String, _ before: [AgentChatSession.TranscriptEntry]) -> String {

@@ -252,6 +252,8 @@ public struct Places: Sendable {
     }()
     /// The path below the home folder, or nil for anything outside it.
     public func rel(_ path: String) -> String? { path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil }
+    /// As people read it: "~/Library/…" for what lies in the home folder.
+    public func short(_ path: String) -> String { AppPaths.abbreviated(path, home: home) }
 
     /// Where Ahti keeps what it has seen in earlier scans.
     public var history: URL { AppPaths(supportFolder: "Ahti", home: URL(fileURLWithPath: home, isDirectory: true)).file("history") }

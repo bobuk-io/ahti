@@ -109,11 +109,6 @@ private extension String {
     var sentence: String { hasSuffix(".") || hasSuffix("…") ? self : self + "." }
 }
 
-private extension Places {
-    /// "~/Library/…" for the home folder.
-    func short(_ path: String) -> String { rel(path).map { "~/" + $0 } ?? path }
-}
-
 // MARK: The window
 
 struct ApplicationsView: View {
@@ -266,12 +261,7 @@ private struct Card<Content: View>: View {
     @Environment(\.tokens) private var tokens
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) { content }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(tokens.elevatedColor)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tokens.strokeColor, lineWidth: 1))
+        ThemedSection(tokens: tokens) { VStack(alignment: .leading, spacing: 8) { content } }
     }
 }
 

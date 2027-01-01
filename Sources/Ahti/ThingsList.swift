@@ -307,13 +307,13 @@ struct Icon: View {
     let item: Item
     @Environment(\.panelTextScale) private var scale
     @Environment(\.tokens) private var tokens
+
+    /// The file whose icon stands for the thing; nil when it is not one.
+    static func file(_ item: Item) -> IconSource? { item.order == nil && item.parts.isEmpty && !item.fixed ? .file(path: item.path) : nil }
+
     var body: some View {
-        Group {
-            if item.order == nil, item.parts.isEmpty, !item.fixed { Image(nsImage: NSWorkspace.shared.icon(forFile: item.path)).resizable() }
-            else { Image(systemName: item.symbol).foregroundStyle(tokens.mutedColor) }
-        }
-        .frame(width: 24 * scale, height: 24 * scale)
-        .accessibilityHidden(true)
+        if let file = Self.file(item) { IconView(file, size: 24 * scale) }
+        else { Image(systemName: item.symbol).foregroundStyle(tokens.mutedColor).frame(width: 24 * scale, height: 24 * scale).accessibilityHidden(true) }
     }
 }
 

@@ -119,6 +119,45 @@ extension OnTheMainThread { @MainActor @Suite struct AhtiMapInteractionTests {
         }
     }
 
+    /// What Grew too: its long texts must not ask for the height of a window with no width.
+    @Test func theWindowOfWhatGrewStaysAsLowAsItMayBe() async throws {
+        let h = try Home(), m = Model(places: h.places, remover: h.remover, key: { "" }), store = ScanHistory(folder: h.places.history)
+        for n in [1, 2] { _ = store.save(Snapshot(at: 1_795_000_000_000 + n, roots: [.init(path: h.places.home, spot: .init(name: "home", bytes: UInt64(n) * 1_000_000_000, thing: true))])) }
+        m.history.refresh(); await m.history.done()
+        #expect(m.history.growth?.changes.count == 1)
+        let theme = ThemeStore(defaults: try #require(UserDefaults(suiteName: "io.bobuk.ahti.interaction")), defaultPreset: .amber, appliesToApplication: false)
+        _ = NSApplication.shared
+        let window = ChromeWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400), theme: theme, showsTitle: true)
+        defer { window.close() }
+        window.setContent(WhatGrewView(model: m, theme: theme))
+        try await Task.sleep(for: .milliseconds(300))
+        window.contentView?.layoutSubtreeIfNeeded()
+        #expect(window.frame.size == NSSize(width: 520, height: 400))
+    }
+
+    /// Finder's icon only for what is one file or folder of its own, and both kinds grow with the text.
+    @Test func theIconIsOfTheFileOrOfTheKind() {
+        let file = Item(name: "a", path: "/h/a", symbol: "shippingbox", care: .regen, bytes: 1)
+        var ordered = file, parts = file, fixed = file
+        ordered.order = "id"; parts.parts = [.init(path: "/h/b", dev: 1, ino: 1)]; fixed.fixed = true
+        #expect(Icon.file(file) == .file(path: "/h/a"))
+        #expect([ordered, parts, fixed].allSatisfy { Icon.file($0) == nil })
+        for it in [file, ordered] { for scale in [1.0, 1.6] {
+            #expect(abs(NSHostingView(rootView: Icon(item: it).environment(\.panelTextScale, scale)).fittingSize.width - 24 * scale) < 1)
+        } }
+    }
+
+    /// On the map the colour alone tells the kinds apart.
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua]) func everyKindHasAColourOfItsOwn(_ look: NSAppearance.Name) throws {
+        var seen: [NSColor] = []
+        try #require(NSAppearance(named: look)).performAsCurrentDrawingAppearance { seen = Care.allCases.compactMap { NSColor($0.color).usingColorSpace(.sRGB) } }
+        #expect(seen.count == Care.allCases.count)
+        for (n, a) in seen.enumerated() { for b in seen[(n + 1)...] {
+            let red = abs(a.redComponent - b.redComponent), green = abs(a.greenComponent - b.greenComponent), blue = abs(a.blueComponent - b.blueComponent)
+            #expect(red + green + blue > 0.3)
+        } }
+    }
+
     @Test func theNamesFollowZoomSizeAndTextWithoutMovingADot() throws {
         let m = try model(90), ruler = TextRuler()
         m.step(1)
